@@ -116,18 +116,121 @@ export const TRAINER_LESSONS = [
     ],
     framesPerAxis: 2,
   },
+  {
+    id: 'pronouns-es',
+    targetLang: 'es',
+    level: 'beginner',
+    newWords: [
+      'yo', 'tú', 'él', 'ella', 'nosotros', 'ellos', 'ellas',
+      'comer', 'beber', 'correr', 'leer', 'jugar', 'caminar', 'dormir',
+    ],
+    // Спряжения глаголов урока (настоящее время).
+    extraForms: [
+      'como', 'comes', 'come', 'comemos', 'comen',
+      'bebo', 'bebes', 'bebe', 'bebemos', 'beben',
+      'corro', 'corres', 'corre', 'corremos', 'corren',
+      'leo', 'lees', 'lee', 'leemos', 'leen',
+      'juego', 'juegas', 'juega', 'jugamos', 'juegan',
+      'camino', 'caminas', 'camina', 'caminamos', 'caminan',
+      'duermo', 'duermes', 'duerme', 'dormimos', 'duermen',
+    ],
+    carrierWords: ['té', 'agua', 'libro', 'niño', 'niña', 'amigo', 'amiga', 'parque', 'casa'],
+    functionWords: [
+      'mira', 'es', 'son', 'un', 'una', 'el', 'la', 'con', 'y', 'en',
+      'a', 'no', 'mi', 'tu', 'su',
+    ],
+    wordForms: {
+      comer: ['como', 'comes', 'come', 'comemos', 'comen'],
+      beber: ['bebo', 'bebes', 'bebe', 'bebemos', 'beben'],
+      correr: ['corro', 'corres', 'corre', 'corremos', 'corren'],
+      leer: ['leo', 'lees', 'lee', 'leemos', 'leen'],
+      jugar: ['juego', 'juegas', 'juega', 'jugamos', 'juegan'],
+      caminar: ['camino', 'caminas', 'camina', 'caminamos', 'caminan'],
+      dormir: ['duermo', 'duermes', 'duerme', 'dormimos', 'duermen'],
+    },
+    // Контрасты лиц/рода: окончание глагола или род существительного
+    // подсказывает местоимение в пропуске.
+    axes: [
+      { id: 'yo-tu', target: 'yo', wrong: 'tú' },
+      { id: 'tu-yo', target: 'tú', wrong: 'yo' },
+      { id: 'el-ella', target: 'él', wrong: 'ella' },
+      { id: 'ella-el', target: 'ella', wrong: 'él' },
+      { id: 'nosotros-ellos', target: 'nosotros', wrong: 'ellos' },
+      { id: 'ellos-nosotros', target: 'ellos', wrong: 'nosotros' },
+      { id: 'ellas-ellos', target: 'ellas', wrong: 'ellos' },
+      { id: 'yo-el', target: 'yo', wrong: 'él' },
+    ],
+    framesPerAxis: 2,
+  },
+  {
+    id: 'smalltalk-es',
+    targetLang: 'es',
+    level: 'beginner',
+    newWords: [
+      'hola', 'adiós', 'por favor', 'gracias', 'perdón',
+      'sí', 'no', 'bueno', 'mañana', 'tarde', 'noche',
+      'nombre', 'encantado', 'conocer', 'bien',
+    ],
+    extraForms: [
+      'como', 'comes', 'come', 'comemos', 'comen',
+      'bebo', 'bebes', 'bebe', 'bebemos', 'beben',
+      'corro', 'corres', 'corre', 'corremos', 'corren',
+      'leo', 'lees', 'lee', 'leemos', 'leen',
+      'juego', 'juegas', 'juega', 'jugamos', 'juegan',
+      'camino', 'caminas', 'camina', 'caminamos', 'caminan',
+      'duermo', 'duermes', 'duerme', 'dormimos', 'duermen',
+      'conozco', 'conoces', 'conoce', 'conocemos', 'conocen',
+      'buenos', 'buenas', 'noches', 'tardes', 'encantada', 'días',
+    ],
+    carrierWords: ['té', 'agua', 'libro', 'niño', 'niña', 'amigo', 'amiga', 'día', 'parque', 'casa'],
+    functionWords: [
+      'mira', 'es', 'son', 'un', 'una', 'el', 'la', 'con', 'y', 'en',
+      'a', 'no', 'mi', 'tu', 'su', 'me', 'te', 'se', 'de', 'muy',
+      'qué', 'cómo', 'estoy', 'estás', 'soy', 'eres', 'llamo', 'llamas',
+      'por', 'favor', 'mucho', 'muchas', 'aquí', 'hay',
+      'nos', 'vemos', 'dile', 'quieres', 'hasta', 'luego',
+    ],
+    wordForms: {
+      'por favor': ['por', 'favor'],
+      bueno: ['buenos', 'buenas'],
+      noche: ['noches'],
+      tarde: ['tardes'],
+      encantado: ['encantada'],
+      conocer: ['conozco', 'conoces', 'conoce', 'conocemos', 'conocen'],
+      comer: ['como', 'comes', 'come', 'comemos', 'comen'],
+      beber: ['bebo', 'bebes', 'bebe', 'bebemos', 'beben'],
+      correr: ['corro', 'corres', 'corre', 'corremos', 'corren'],
+      leer: ['leo', 'lees', 'lee', 'leemos', 'leen'],
+      jugar: ['juego', 'juegas', 'juega', 'jugamos', 'juegan'],
+      caminar: ['camino', 'caminas', 'camina', 'caminamos', 'caminan'],
+      dormir: ['duermo', 'duermes', 'duerme', 'dormimos', 'duermen'],
+    },
+    axes: [
+      { id: 'hola-adios', target: 'hola', wrong: 'adiós' },
+      { id: 'adios-hola', target: 'adiós', wrong: 'hola' },
+      { id: 'si-no', target: 'sí', wrong: 'no' },
+      { id: 'no-si', target: 'no', wrong: 'sí' },
+      { id: 'porfavor-gracias', target: 'por favor', wrong: 'gracias' },
+      { id: 'gracias-perdon', target: 'gracias', wrong: 'perdón' },
+      { id: 'perdon-gracias', target: 'perdón', wrong: 'gracias' },
+      { id: 'noche-manana', target: 'noches', wrong: 'mañana' },
+    ],
+    framesPerAxis: 2,
+  },
 ];
 
 export function trainerLesson(lessonId) {
   return TRAINER_LESSONS.find((l) => l.id === lessonId) || null;
 }
 
-/** Накопленный словарь: newWords урока + всех уроков до него в реестре. */
+/** Накопленный словарь: newWords урока + предыдущих уроков того же языка. */
 export function cumulativeVocab(lessonId) {
   const idx = TRAINER_LESSONS.findIndex((l) => l.id === lessonId);
   if (idx < 0) return new Set();
+  const lang = TRAINER_LESSONS[idx].targetLang;
   const vocab = new Set();
   for (let i = 0; i <= idx; i += 1) {
+    if (TRAINER_LESSONS[i].targetLang !== lang) continue;
     for (const w of TRAINER_LESSONS[i].newWords) vocab.add(w.toLowerCase());
   }
   return vocab;

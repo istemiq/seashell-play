@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { Panel, PanelHeader, PanelHeaderBack } from '../components/Ui.jsx';
 import { StyleNavTiles } from '../components/StyleNavTiles.jsx';
 import { useI18n } from '../i18n/I18nContext.jsx';
+import { useLearnLocale } from '../hooks/useLearnLocale.js';
+import { getStudyModuleCode } from '../modules/learnModuleSwitch.js';
 import { useEscapeBack } from '../hooks/useEscapeBack.js';
 import { useNavigateBackOrHome } from '../utils/useNavigateBackOrHome.js';
 import { useUiStyle } from '../hooks/useUiStyle.js';
@@ -17,6 +19,8 @@ export function TrainersHubPage() {
   const navigate = useNavigate();
   const goBackOrHome = useNavigateBackOrHome();
   const { t: tr } = useI18n();
+  const learnLocale = useLearnLocale();
+  const isEsModule = getStudyModuleCode(learnLocale) === 'es';
   const uiStyle = useUiStyle();
   const isAcademic = uiStyle === UI_STYLE_ACADEMIC;
   const [beginnerOpen, setBeginnerOpen] = useState(true);
@@ -28,22 +32,38 @@ export function TrainersHubPage() {
   };
 
   const beginnerItems = useMemo(
-    () => [
-      {
-        key: 'pronouns',
-        iconName: 'trainers',
-        label: tr('trainers.pronouns'),
-        featured: true,
-        onClick: () => navigate('/trainers/pronouns'),
-      },
-      {
-        key: 'smalltalk',
-        iconName: 'trainers',
-        label: tr('trainers.smalltalk'),
-        onClick: () => navigate('/trainers/smalltalk'),
-      },
-    ],
-    [navigate, tr],
+    () => (isEsModule
+      ? [
+        {
+          key: 'pronouns-es',
+          iconName: 'trainers',
+          label: tr('trainers.pronouns'),
+          featured: true,
+          onClick: () => navigate('/trainers/pronouns-es'),
+        },
+        {
+          key: 'smalltalk-es',
+          iconName: 'trainers',
+          label: tr('trainers.smalltalk'),
+          onClick: () => navigate('/trainers/smalltalk-es'),
+        },
+      ]
+      : [
+        {
+          key: 'pronouns',
+          iconName: 'trainers',
+          label: tr('trainers.pronouns'),
+          featured: true,
+          onClick: () => navigate('/trainers/pronouns'),
+        },
+        {
+          key: 'smalltalk',
+          iconName: 'trainers',
+          label: tr('trainers.smalltalk'),
+          onClick: () => navigate('/trainers/smalltalk'),
+        },
+      ]),
+    [navigate, tr, isEsModule],
   );
 
   const patternItems = useMemo(
@@ -83,8 +103,17 @@ export function TrainersHubPage() {
         <div className="ss-trainer-folder-body">
           {isAcademic ? (
             <Group className="ss-practice-hub ss-nav-menu">
-              <Cell chevron i18nKey="trainers.pronouns" onClick={() => navigate('/trainers/pronouns')} />
-              <Cell chevron i18nKey="trainers.smalltalk" onClick={() => navigate('/trainers/smalltalk')} />
+              {isEsModule ? (
+                <>
+                  <Cell chevron i18nKey="trainers.pronouns" onClick={() => navigate('/trainers/pronouns-es')} />
+                  <Cell chevron i18nKey="trainers.smalltalk" onClick={() => navigate('/trainers/smalltalk-es')} />
+                </>
+              ) : (
+                <>
+                  <Cell chevron i18nKey="trainers.pronouns" onClick={() => navigate('/trainers/pronouns')} />
+                  <Cell chevron i18nKey="trainers.smalltalk" onClick={() => navigate('/trainers/smalltalk')} />
+                </>
+              )}
             </Group>
           ) : (
             <StyleNavTiles items={beginnerItems} className="ss-hub-tiles" columns={1} />

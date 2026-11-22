@@ -13,7 +13,7 @@ import { trainerLesson, cumulativeVocab, allowedTrainerWords } from './trainerLe
 const MAX_ATTEMPTS = 3;
 
 function tokenize(text) {
-  return String(text || '').toLowerCase().match(/[a-z']+/g) || [];
+  return String(text || '').toLowerCase().match(/[\p{L}']+/gu) || [];
 }
 
 function extractJson(content) {
@@ -94,19 +94,26 @@ export function validateTrainerPayload(payload, lesson, allowed) {
       continue;
     }
     const spec = axisById.get(axis);
+    const stripAcc = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
     const pair = [spec.target.toLowerCase(), spec.wrong.toLowerCase()];
+    const pairNorm = pair.map(stripAcc);
     const target = String(f?.target || '').trim();
     // target берём из предложения (форму диктует грамматика фрейма),
-    // но он обязан быть одной из двух форм оси.
-    const canon = pair.includes(target.toLowerCase())
-      ? (spec.target.toLowerCase() === target.toLowerCase() ? spec.target : spec.wrong)
+    // но он обязан быть одной из двух форм оси (сравнение без акцентов:
+    // модель иногда пишет si вместо sí).
+    const canon = pairNorm.includes(stripAcc(target.toLowerCase()))
+      ? (pairNorm[0] === stripAcc(target.toLowerCase()) ? spec.target : spec.wrong)
       : null;
     if (!canon) {
       errors.push(`frame ${axis}: target "${target}" is not in pair [${pair.join(', ')}]`);
       continue;
     }
-    const before = String(f?.before ?? '');
-    const after = String(f?.after ?? '');
+    let before = String(f?.before ?? '');
+    let after = String(f?.after ?? '');
+    // Модель иногда склеивает рамку с пропуском («yocomo») —
+    // стык всегда обязан быть пробельным.
+    if (before && !/\s$/.test(before)) before += ' ';
+    if (after && !/^\s/.test(after)) after = ` ${after}`;
     const sentence = `${before}${target}${after}`;
     const bad = tokenize(sentence).filter((tk) => !allowed.has(tk));
     if (bad.length) {
