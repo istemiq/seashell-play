@@ -137,7 +137,7 @@ export function SmalltalkTrainerEsPage() {
 
   // Перевод примера на карточке — когда карточка раскрыта.
   useEffect(() => {
-    const ex = wordExamples[word.id];
+    const ex = wordExamples[word.word.toLowerCase()];
     if (!revealed || !ex) return undefined;
     let live = true;
     translateClientSide(ex, { dst: cardLocale })
@@ -158,7 +158,7 @@ export function SmalltalkTrainerEsPage() {
   // Авто-озвучка: карточка слова и фраза шага звучат сразу при показе.
   // На уровне «Письмо» не озвучиваем — услышанный ответ убьёт упражнение.
   useEffect(() => {
-    const text = level === 'words' ? wordTtsText(word.word, wordExamples[word.id]) : level === 'choice' ? targetSentence : '';
+    const text = level === 'words' ? wordTtsText(word.word, wordExamples[word.word.toLowerCase()]) : level === 'choice' ? targetSentence : '';
     if (!text) return;
     const timer = setTimeout(() => {
       void speakEs(text).catch(() => {});
@@ -386,7 +386,7 @@ export function SmalltalkTrainerEsPage() {
               tabIndex={-1}
               onClick={(e) => {
                 e.stopPropagation();
-                void speakEs(wordTtsText(word.word, wordExamples[word.id])).catch(() => {});
+                void speakEs(wordTtsText(word.word, wordExamples[word.word.toLowerCase()])).catch(() => {});
               }}
             >
               {imgFailed ? (
@@ -406,8 +406,8 @@ export function SmalltalkTrainerEsPage() {
             <span className={`ss-trainer-wordtr ${revealed ? 'ss-trainer-wordtr--open' : ''}`}>
               {revealed ? tw(word.trKey) : t('trainer.tapToReveal')}
             </span>
-            {revealed && wordExamples[word.id] ? (
-              <span className="ss-trainer-wordex">{wordExamples[word.id]}</span>
+            {revealed && wordExamples[word.word.toLowerCase()] ? (
+              <span className="ss-trainer-wordex">{wordExamples[word.word.toLowerCase()]}</span>
             ) : null}
             {revealed && wordExTr ? (
               <span className="ss-trainer-wordtr ss-trainer-wordtr--open">{wordExTr}</span>

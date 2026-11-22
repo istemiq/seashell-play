@@ -43,6 +43,8 @@ export function buildTrainerLessonMessages(lesson, feedback = null) {
     'ABSOLUTE RULE: every word you write inside "before", "after" and "wordExamples" ' +
       'values MUST be in the lists above (case-insensitive). No other words: no names, ' +
       'places, adjectives or adverbs outside the lists.',
+    'Sentences must be natural and true to life — nobody "eats a book" or ' +
+      '"drinks a ball", even when every word is allowed.',
     '',
     'Return STRICT JSON:',
     '{',
