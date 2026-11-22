@@ -62,6 +62,12 @@ export function TrainersHubPage() {
           label: tr('trainers.smalltalk'),
           onClick: () => navigate('/trainers/smalltalk'),
         },
+        {
+          key: 'questions',
+          iconName: 'trainers',
+          label: tr('trainers.questions'),
+          onClick: () => navigate('/trainers/questions'),
+        },
       ]),
     [navigate, tr, isEsModule],
   );
@@ -112,6 +118,7 @@ export function TrainersHubPage() {
                 <>
                   <Cell chevron i18nKey="trainers.pronouns" onClick={() => navigate('/trainers/pronouns')} />
                   <Cell chevron i18nKey="trainers.smalltalk" onClick={() => navigate('/trainers/smalltalk')} />
+                  <Cell chevron i18nKey="trainers.questions" onClick={() => navigate('/trainers/questions')} />
                 </>
               )}
             </Group>

@@ -217,6 +217,59 @@ export const TRAINER_LESSONS = [
     ],
     framesPerAxis: 2,
   },
+  {
+    id: 'questions-en',
+    targetLang: 'en',
+    level: 'beginner',
+    newWords: [
+      'what', 'who', 'where', 'when', 'why', 'how',
+      'this', 'that', 'here', 'there',
+    ],
+    // Списки не накапливаются — объявляем заново + формы новых слов.
+    extraForms: [
+      'me', 'my', 'mine',
+      'him', 'his',
+      'her', 'hers',
+      'us', 'our', 'ours',
+      'them', 'their', 'theirs',
+      'your', 'yours',
+      'its',
+      'eats', 'drinks', 'runs', 'reads', 'plays', 'walks', 'sleeps',
+      'meets', 'says',
+    ],
+    carrierWords: ['book', 'ball', 'food', 'dog', 'cat', 'water', 'tea', 'friend', 'home'],
+    functionWords: [
+      'look', 'at', 'now', 'is', 'am', 'are', 'a', 'the',
+      'see', 'with', 'and', 'on', 'in', 'to', 'not', 'do', 'does',
+      'can', 'have', 'time', 'later', 'say', 'late', 'for', 'because',
+    ],
+    // Вопросительные/указательные слова не спрягаются — свои формы не нужны.
+    wordForms: {
+      i: ['me', 'my', 'mine'],
+      you: ['your', 'yours'],
+      he: ['him', 'his'],
+      she: ['her', 'hers'],
+      it: ['its'],
+      we: ['us', 'our', 'ours'],
+      they: ['them', 'their', 'theirs'],
+      eat: ['eats'], drink: ['drinks'], run: ['runs'], read: ['reads'],
+      play: ['plays'], walk: ['walks'], sleep: ['sleeps'],
+      meet: ['meets'],
+    },
+    // Контрасты типа вопроса: вещь/человек, место/время, способ/причина,
+    // близко/далеко — ответ после пропуска подсказывает слово.
+    axes: [
+      { id: 'what-who', target: 'what', wrong: 'who' },
+      { id: 'who-what', target: 'who', wrong: 'what' },
+      { id: 'where-when', target: 'where', wrong: 'when' },
+      { id: 'when-where', target: 'when', wrong: 'where' },
+      { id: 'how-why', target: 'how', wrong: 'why' },
+      { id: 'why-how', target: 'why', wrong: 'how' },
+      { id: 'this-that', target: 'this', wrong: 'that' },
+      { id: 'here-there', target: 'here', wrong: 'there' },
+    ],
+    framesPerAxis: 2,
+  },
 ];
 
 export function trainerLesson(lessonId) {

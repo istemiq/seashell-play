@@ -17,7 +17,39 @@ Reference lesson to copy from: `pronouns-en` (`src/data/pronounTrainerEn.js`, `s
 Every new lesson may use ONLY words from previous lessons plus its own new words.
 This is enforced by `allowedTrainerWords()` / the validator in `server/trainerGenerator.js`
 against `server/trainerLessons.js` — lesson order in `TRAINER_LESSONS` defines the cumulative
-vocabulary. Put new lessons at the END of the array.
+vocabulary, filtered per `targetLang` (an `es` lesson accumulates only earlier `es` lessons).
+Put new lessons at the END of the array.
+
+## Non-English lessons (learned the hard way on `*-es`)
+
+- Tokenizer is `\p{L}`-unicode — accented words (`adiós`, `tú`, `sí`) work; never
+  reintroduce an `[a-z]`-only regex anywhere in generation/validation.
+- Axis target comparison is accent-insensitive (model writes `si` for `sí`), but a
+  bare unaccented token that means something else (`si` = "if") still must not
+  appear as a sentence token — check `wordForms`.
+- Multi-token words like `por favor` are stored as one `word` but validated per
+  token — list every token in `functionWords`/`wordForms`.
+- The model craves the same neutral carriers in every language — for ES it kept
+  emitting `parque`/`casa`. Add the language's equivalents of `park/home` to
+  `carrierWords` BEFORE generating, or frames get rejected.
+- The validator normalizes missing spaces around the gap (`yocomo` → `yo como`),
+  but check the stored `before`/`after` anyway — it may leave `por favor .`
+  style spacing that needs a manual DB patch.
+
+## Generated examples — pitfalls
+
+- The validator checks token membership ONLY, not meaning. `yo como un libro`
+  passed because every token was allowed. The prompt has a naturalness rule,
+  but always eyeball the stored payload for semantic nonsense after generating.
+- Card example lookup keys examples by the actual `word` string (`tú`, `por
+  favor`), NOT the card `id` (`tu`). Pages must resolve `wordExamples[word.word]`
+  (with fallback), never `[word.id]`.
+- `img` field on word cards reuses another lesson's artwork (`yo` → `i.png`) —
+  don't duplicate PNGs for translated lessons.
+- If the model returns too few valid frames/examples, patch the DB directly on
+  the VPS (table `trainer_examples`) with validator-clean tokens instead of
+  re-generating forever; or extend `carrierWords`/`functionWords`, redeploy,
+  regenerate with `--force`.
 
 ## Steps
 

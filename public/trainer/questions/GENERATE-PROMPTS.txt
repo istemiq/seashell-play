@@ -1,0 +1,72 @@
+SEASHELL QUESTIONS TRAINER — ПРОМПТЫ ДЛЯ GEMINI
+==============================================
+
+Порядок работы:
+  1. Референс — ОРИГИНАЛ девочки: тот же файл, что
+     Desktop\SeaShell\1.jpg и .devin/skills/trainer-lessons/character-reference.jpg.
+     На ней она в футболке — промпты ниже уже пишут t-shirt,
+     а не комбинезон.
+  2. Для каждой из 10 карточек: приложи reference.jpg
+     и отправь соответствующий промпт (действие уже подставлено).
+  3. Сохраняй результат как <id>.png в public/trainer/questions/
+     (обе репы: seashell_play и seashell_tg_clean).
+  4. Один кадр за запрос. Не понравился — регенерируй только его.
+  5. Тёмная тема: ничего отдельного не нужно — бумажный лист
+     является частью картинки и виден на любом фоне.
+  6. Вопросительные слова — абстрактные: смысл считывается через
+     жест/мимику и скетчевый реквизит (знак вопроса, часы, указатель
+     на карте). Не перегружай кадр — один понятный жест.
+
+
+10 КАРТОЧЕК (оригинал приложен как референс)
+------------------------------------------
+
+=== what.png ===
+Same girl, same pencil-on-sketchbook-paper style, same torn paper patch.
+Now she is shrugging with open palms turned up, a big sketched question mark floating above her head, curious puzzled face.
+Keep her face, hairstyle, t-shirt and jeans, and line weight identical to the reference. Simple readable pose, one clear gesture that a language learner would decode instantly. Square 1:1.
+
+=== who.png ===
+Same girl, same pencil-on-sketchbook-paper style, same torn paper patch.
+Now she is pointing at a small second sketched person standing next to her, a question mark floating above that person's head.
+Keep her face, hairstyle, t-shirt and jeans, and line weight identical to the reference. Simple readable pose, one clear gesture that a language learner would decode instantly. Square 1:1.
+
+=== where.png ===
+Same girl, same pencil-on-sketchbook-paper style, same torn paper patch.
+Now she is shielding her eyes with one hand, searching left and right, a small sketched map pin floating beside her.
+Keep her face, hairstyle, t-shirt and jeans, and line weight identical to the reference. Simple readable pose, one clear gesture that a language learner would decode instantly. Square 1:1.
+
+=== when.png ===
+Same girl, same pencil-on-sketchbook-paper style, same torn paper patch.
+Now she is tapping a big sketched wall clock beside her with one finger, eyebrows raised in question.
+Keep her face, hairstyle, t-shirt and jeans, and line weight identical to the reference. Simple readable pose, one clear gesture that a language learner would decode instantly. Square 1:1.
+
+=== why.png ===
+Same girl, same pencil-on-sketchbook-paper style, same torn paper patch.
+Now she has both hands up with palms open in a "why would you do that" gesture, eyebrows knitted, a small question mark near her head.
+Keep her face, hairstyle, t-shirt and jeans, and line weight identical to the reference. Simple readable pose, one clear gesture that a language learner would decode instantly. Square 1:1.
+
+=== how.png ===
+Same girl, same pencil-on-sketchbook-paper style, same torn paper patch.
+Now she is thinking hard with a finger on her chin, head tilted, a thought bubble with a question mark above her.
+Keep her face, hairstyle, t-shirt and jeans, and line weight identical to the reference. Simple readable pose, one clear gesture that a language learner would decode instantly. Square 1:1.
+
+=== this.png ===
+Same girl, same pencil-on-sketchbook-paper style, same torn paper patch.
+Now she is pointing down at a small sketched book lying right at her feet, looking at the viewer proudly.
+Keep her face, hairstyle, t-shirt and jeans, and line weight identical to the reference. Simple readable pose, one clear gesture that a language learner would decode instantly. Square 1:1.
+
+=== that.png ===
+Same girl, same pencil-on-sketchbook-paper style, same torn paper patch.
+Now she is stretching her arm out, pointing far into the distance at a tiny sketched ball on the horizon.
+Keep her face, hairstyle, t-shirt and jeans, and line weight identical to the reference. Simple readable pose, one clear gesture that a language learner would decode instantly. Square 1:1.
+
+=== here.png ===
+Same girl, same pencil-on-sketchbook-paper style, same torn paper patch.
+Now she is pointing straight down at the ground under her own feet, smiling, a sketched map pin floating above her.
+Keep her face, hairstyle, t-shirt and jeans, and line weight identical to the reference. Simple readable pose, one clear gesture that a language learner would decode instantly. Square 1:1.
+
+=== there.png ===
+Same girl, same pencil-on-sketchbook-paper style, same torn paper patch.
+Now she is pointing over her shoulder to a spot far behind her, a tiny sketched tree and house in the distance.
+Keep her face, hairstyle, t-shirt and jeans, and line weight identical to the reference. Simple readable pose, one clear gesture that a language learner would decode instantly. Square 1:1.

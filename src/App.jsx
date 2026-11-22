@@ -47,6 +47,9 @@ const PronounTrainerPage = lazy(() =>
 const SmalltalkTrainerPage = lazy(() =>
   import('./pages/SmalltalkTrainerPage.jsx').then((m) => ({ default: m.SmalltalkTrainerPage })),
 );
+const QuestionsTrainerPage = lazy(() =>
+  import('./pages/QuestionsTrainerPage.jsx').then((m) => ({ default: m.QuestionsTrainerPage })),
+);
 const PronounTrainerEsPage = lazy(() =>
   import('./pages/PronounTrainerEsPage.jsx').then((m) => ({ default: m.PronounTrainerEsPage })),
 );
@@ -139,6 +142,7 @@ function AppRoutes({ fetchedUser }) {
           <Route path="trainers" element={<TrainersHubPage />} />
           <Route path="trainers/pronouns" element={<PronounTrainerPage />} />
           <Route path="trainers/smalltalk" element={<SmalltalkTrainerPage />} />
+          <Route path="trainers/questions" element={<QuestionsTrainerPage />} />
           <Route path="trainers/pronouns-es" element={<PronounTrainerEsPage />} />
           <Route path="trainers/smalltalk-es" element={<SmalltalkTrainerEsPage />} />
           <Route path="practice/chat" element={<PracticePage />} />
