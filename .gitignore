@@ -17,3 +17,8 @@ video-*
 local.properties
 vite.config.js.timestamp-*.mjs
 .env.production
+reports/
+server/reports/
+.video-frames/
+/-w
+pattern-locale-matrix-test.txt
