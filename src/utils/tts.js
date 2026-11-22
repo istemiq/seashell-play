@@ -421,29 +421,50 @@ export function prefetchStudyTts(text, learnOrTtsLocale, { ttsText } = {}) {
 }
 
 /**
+ * In-flight speak calls keyed by locale+text — auto-speak on card mount and a
+ * user tap request the same line; piggybacking avoids a second queued server
+ * synthesis and prevents the later call from superseding (and dropping) the
+ * tap's own playback.
+ */
+const inflightSpeaks = new Map();
+
+/**
  * Speak study-language text via Piper backend (mp3), native/Web Speech as fallback.
  */
-export async function speakStudyText(text, learnOrTtsLocale, { ttsText, onStart } = {}) {
-  const seq = ++speakSeq;
-  const stale = () => seq !== speakSeq;
-
+export function speakStudyText(text, learnOrTtsLocale, { ttsText, onStart } = {}) {
   const line = clipTextForTts(String(text ?? '').trim());
-  if (!line) return;
+  if (!line) return Promise.resolve();
+  const s = loadSettings();
   const locale = effectiveTtsLocale(learnOrTtsLocale);
   const markedRaw = String(ttsText ?? '').trim();
   const marked = markedRaw ? clipTextForTts(markedRaw) : undefined;
   const speakLine = marked || line;
+  const key = `${locale}|${Number(s.ttsRate) || 0.95}|${speakLine}`;
+  const inFlight = inflightSpeaks.get(key);
+  if (inFlight) return inFlight;
+
+  const run = speakStudyTextImpl({ line, speakLine, marked, locale, s, onStart })
+    .finally(() => {
+      if (inflightSpeaks.get(key) === run) inflightSpeaks.delete(key);
+    });
+  inflightSpeaks.set(key, run);
+  return run;
+}
+
+async function speakStudyTextImpl({ line, speakLine, marked, locale, s, onStart }) {
+  const seq = ++speakSeq;
+  const stale = () => seq !== speakSeq;
+
   // '||' — маркер паузы только для Kokoro; веб/нативный TTS читал бы его вслух.
   const plainLine = line.replace(/\s*\|\|+\s*/g, '. ');
 
   stopAllPlayback();
 
-  const s = loadSettings();
   if (!s.ttsEnabled) {
     throw new Error(tStatic('errors.ttsUnavailable'));
   }
 
-  const learnCode = learnCodeForSpeak(learnOrTtsLocale);
+  const learnCode = learnCodeForSpeak(locale);
   const piperOk = !STUDY_PIPER_UNSUPPORTED_CODES.has(learnCode);
   let piperError = null;
 
