@@ -46,6 +46,7 @@ export async function initPracticeDb(sharedPool) {
     CHECK (mode IN ('free', 'expert', 'word', 'pattern'))
   `);
   await sharedPool.query(`ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS pattern_seed TEXT`);
+  await sharedPool.query(`ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS pattern_meta JSONB`);
   await sharedPool.query(
     `CREATE INDEX IF NOT EXISTS idx_practice_sessions_user_updated
      ON practice_sessions (vk_user_id, updated_at DESC)`,
@@ -93,7 +94,7 @@ export async function createPracticeSession({
   const r = await pool().query(
     `INSERT INTO practice_sessions (vk_user_id, mode, expert_id, target_word_id, pattern_seed, content_locale, target_lang, dialogue_summary, created_at, updated_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, '', $8, $8)
-     RETURNING id, mode, expert_id, target_word_id, pattern_seed, content_locale, target_lang, dialogue_summary, created_at, updated_at`,
+     RETURNING id, mode, expert_id, target_word_id, pattern_seed, pattern_meta, content_locale, target_lang, dialogue_summary, created_at, updated_at`,
     [vkUserId, mode, expertId, targetWordId, seed || null, contentLocale, study, now],
   );
   return r.rows[0];
@@ -101,7 +102,7 @@ export async function createPracticeSession({
 
 export async function getPracticeSession(vkUserId, sessionId) {
   const r = await pool().query(
-    `SELECT id, mode, expert_id, target_word_id, pattern_seed, content_locale, target_lang, dialogue_summary, created_at, updated_at
+    `SELECT id, mode, expert_id, target_word_id, pattern_seed, pattern_meta, content_locale, target_lang, dialogue_summary, created_at, updated_at
      FROM practice_sessions WHERE id = $1 AND vk_user_id = $2`,
     [sessionId, vkUserId],
   );
@@ -110,7 +111,7 @@ export async function getPracticeSession(vkUserId, sessionId) {
 
 export async function listPracticeSessions(vkUserId, { mode } = {}) {
   const params = [vkUserId, PRACTICE_MAX_SESSIONS_LIST];
-  let sql = `SELECT s.id, s.mode, s.expert_id, s.target_word_id, s.pattern_seed, s.content_locale, s.target_lang, s.dialogue_summary, s.created_at, s.updated_at,
+  let sql = `SELECT s.id, s.mode, s.expert_id, s.target_word_id, s.pattern_seed, s.pattern_meta, s.content_locale, s.target_lang, s.dialogue_summary, s.created_at, s.updated_at,
       (SELECT COUNT(*)::int FROM practice_messages m WHERE m.session_id = s.id) AS message_count,
       (SELECT COUNT(*)::int FROM practice_messages m WHERE m.session_id = s.id AND m.is_opening = FALSE) AS user_turn_count,
       (SELECT reply FROM practice_messages m WHERE m.session_id = s.id ORDER BY seq DESC LIMIT 1) AS last_preview
@@ -187,6 +188,16 @@ export async function setPracticeSessionPatternSeed(sessionId, patternSeed) {
     [sessionId, seed, Date.now()],
   );
   return seed;
+}
+
+export async function setPracticeSessionPatternMeta(sessionId, meta) {
+  const clean = meta && typeof meta === 'object' ? meta : null;
+  if (!clean) return null;
+  await pool().query(
+    `UPDATE practice_sessions SET pattern_meta = $2, updated_at = $3 WHERE id = $1`,
+    [sessionId, JSON.stringify(clean), Date.now()],
+  );
+  return clean;
 }
 
 export async function getNextPracticeMessageSeq(sessionId) {

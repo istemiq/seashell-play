@@ -5,6 +5,7 @@ import {
   insertPracticeOpeningMessage,
   listPracticeMessages,
   prunePracticeMessages,
+  setPracticeSessionPatternMeta,
   setPracticeSessionPatternSeed,
   setPracticeSessionSummary,
 } from './practiceDb.js';
@@ -370,12 +371,27 @@ export async function runPatternPracticeTurn({
     practiceLevel,
   });
 
+  // Первый ход — разбор конструкции: кладём структуру в pattern_meta сессии
+  if (turn.kind === 'intro') {
+    const meta = {
+      patternLabel: turn.patternLabel ?? null,
+      skeleton: turn.skeleton ?? null,
+      explanation: turn.explanation ?? null,
+      examples: Array.isArray(turn.examples) ? turn.examples : [],
+      blanks: Array.isArray(turn.blanks) ? turn.blanks : [],
+    };
+    await setPracticeSessionPatternMeta(session.id, meta);
+    session.pattern_meta = meta;
+  }
+
   await persistAfterTurn(session, { isStart: false, userText: raw, turn });
 
   const rows = await listPracticeMessages(session.id);
   return {
     sessionId: session.id,
     patternSeed: seed,
+    patternMeta: session.pattern_meta ?? null,
+    verdict: turn.verdict ?? null,
     echo: turn.echo,
     corrections: turn.corrections,
     reply: turn.reply,
@@ -394,6 +410,7 @@ export async function getPracticeSessionBundle(vkUserId, sessionId) {
       expertId: session.expert_id,
       targetWordId: session.target_word_id ?? null,
       patternSeed: session.pattern_seed ?? null,
+      patternMeta: session.pattern_meta ?? null,
       contentLocale: session.content_locale,
       targetLang: session.target_lang ?? 'en',
       updatedAt: session.updated_at,

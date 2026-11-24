@@ -59,6 +59,7 @@ export function mapPracticeSessionRow(row) {
     expertId: row.expert_id ?? null,
     targetWordId: row.target_word_id != null ? Number(row.target_word_id) : null,
     patternSeed: row.pattern_seed ?? null,
+    patternLabel: row.pattern_meta?.patternLabel ?? null,
     targetLang: row.target_lang ?? 'en',
     contentLocale: row.content_locale,
     updatedAt: row.updated_at,

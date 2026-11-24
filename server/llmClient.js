@@ -1301,9 +1301,64 @@ export async function generatePracticePatternTurn({
   });
 
   const raw = extractJsonObject(content);
-  const turn = normalizePracticeTurn(raw, study);
-  if (isFirstTurn) {
-    return { echo: null, corrections: null, reply: turn.reply, replyTts: turn.replyTts ?? null };
+  if (isFirstTurn) return normalizePatternIntro(raw, study);
+  return normalizePatternCheck(raw, study);
+}
+
+/** Intro-ответ: разбор конструкции → структурированные поля для карточки. */
+function normalizePatternIntro(obj) {
+  const str = (v) => (v == null ? '' : String(v).trim());
+  const patternLabel = str(obj.patternLabel ?? obj.pattern ?? obj.label);
+  const skeleton = str(obj.skeleton ?? obj.formula);
+  const explanation = str(obj.explanation ?? obj.analysis);
+  const examples = (Array.isArray(obj.examples) ? obj.examples : [])
+    .map((s) => String(s ?? '').trim())
+    .filter(Boolean)
+    .slice(0, 6);
+  const blanks = (Array.isArray(obj.blanks) ? obj.blanks : [])
+    .map((b) => ({
+      prompt: str(typeof b === 'object' && b !== null ? b.prompt : null),
+      answer: str(typeof b === 'object' && b !== null ? b.answer : null),
+    }))
+    .filter((b) => b.prompt.includes('___') && b.answer)
+    .slice(0, 3);
+  const reply = str(obj.reply) || explanation || patternLabel;
+  if (!explanation && !examples.length && !reply) {
+    throw new Error('Empty intro in pattern response');
   }
-  return turn;
+  return {
+    kind: 'intro',
+    patternLabel: patternLabel || null,
+    skeleton: skeleton || null,
+    explanation: explanation || reply,
+    examples,
+    blanks,
+    echo: null,
+    corrections: null,
+    reply: reply || explanation,
+    replyTts: null,
+  };
+}
+
+/** Check-ответ: проверка своего предложения → вердикт + подсказка. */
+function normalizePatternCheck(obj) {
+  const str = (v) => (v == null ? '' : String(v).trim());
+  let verdict = str(obj.verdict).toLowerCase();
+  const hint = str(obj.hint ?? obj.corrections) || null;
+  const fixedSentence = str(obj.fixedSentence ?? obj.echo) || null;
+  if (!['match', 'miss', 'unclear'].includes(verdict)) {
+    verdict = hint ? 'miss' : 'match';
+  }
+  let reply = str(obj.reply);
+  if (!reply) {
+    reply = verdict === 'match' ? 'Good — same pattern.' : hint || 'Try again.';
+  }
+  return {
+    kind: 'check',
+    verdict,
+    echo: fixedSentence,
+    corrections: hint,
+    reply,
+    replyTts: null,
+  };
 }

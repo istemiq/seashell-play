@@ -407,6 +407,8 @@ export function registerPracticeRoutes(app) {
       res.json({
         sessionId: out.sessionId,
         patternSeed: out.patternSeed,
+        patternMeta: out.patternMeta,
+        verdict: out.verdict,
         echo: out.echo,
         corrections: out.corrections,
         reply: out.reply,
