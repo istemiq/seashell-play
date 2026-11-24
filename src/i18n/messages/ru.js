@@ -1059,6 +1059,7 @@ export default {
   'reader.downloadError': 'Не удалось скачать книгу',
   'reader.lookupFailed': 'Перевод не найден',
   'reader.translateTo': 'Переводить на',
+  'reader.navBack': 'Назад',
   'reader.dictSource': 'Источник: Викисловарь (CC BY-SA)',
   'reader.srcGoogle': 'Источник: Google Translate',
   'reader.srcMyMemory': 'Источник: MyMemory',

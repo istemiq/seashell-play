@@ -153,6 +153,7 @@ export function ReaderPage() {
   const [lookupAdding, setLookupAdding] = useState(false);
   const [myBooks, setMyBooks] = useState([]);
   const [immersive, setImmersive] = useState(false);
+  const [canNavBack, setCanNavBack] = useState(false);
   const [translateLang, setTranslateLang] = useState(
     () => loadSettings().readerTranslateLang || '',
   );
@@ -162,6 +163,7 @@ export function ReaderPage() {
   // прячем кнопку, загрузка там идёт через отправку файла боту.
   const hideFileInput = ['tdesktop', 'macos'].includes(getWebApp()?.platform ?? '');
   const renditionRef = useRef(null);
+  const navHistoryRef = useRef([]);
   const textAreaRef = useRef(null);
   const contentRef = useRef(null);
   const epubLocationsReady = useRef(false);
@@ -173,6 +175,8 @@ export function ReaderPage() {
     setError(null);
     setSnackbar(null);
     setPageInfo(null);
+    setCanNavBack(false);
+    navHistoryRef.current = [];
     epubLocationsReady.current = false;
     renditionRef.current = null;
   };
@@ -606,6 +610,16 @@ export function ReaderPage() {
     };
   }, []);
 
+  // Возврат со сноски/внутренней ссылки на место чтения
+  const handleNavBack = useCallback(() => {
+    const cfi = navHistoryRef.current.pop();
+    if (!cfi) return;
+    if (!navHistoryRef.current.length) setCanNavBack(false);
+    setLookup(null);
+    setLocation(cfi);
+    if (posKey) localStorage.setItem(posKey, cfi);
+  }, [posKey]);
+
   const handleBack = useCallback(() => {
     if (lookup) {
       setLookup(null);
@@ -615,6 +629,8 @@ export function ReaderPage() {
       clearNativeSelection();
     } else if (immersive) {
       exitImmersive();
+    } else if (navHistoryRef.current.length) {
+      handleNavBack();
     } else if (book) {
       setBook(null);
       setLocation(0);
@@ -622,7 +638,7 @@ export function ReaderPage() {
     } else {
       navigate('/');
     }
-  }, [lookup, selectedText, adding, addedText, immersive, book, navigate, exitImmersive]);
+  }, [lookup, selectedText, adding, addedText, immersive, book, navigate, exitImmersive, handleNavBack]);
 
   // Системный «назад»: закрыть открытую книгу → каталог; иначе → главная.
   useEffect(() => {
@@ -664,6 +680,17 @@ export function ReaderPage() {
       {book ? (
         <>
           <div className={`ss-reader${immersive ? ' ss-reader--immersive' : ''}`}>
+            {canNavBack ? (
+              <button
+                type="button"
+                className="ss-reader__navback"
+                onClick={handleNavBack}
+                aria-label={t('reader.navBack')}
+                title={t('reader.navBack')}
+              >
+                ‹ {t('reader.navBack')}
+              </button>
+            ) : null}
             <button
               type="button"
               className="ss-reader__lang-btn"
@@ -675,7 +702,7 @@ export function ReaderPage() {
             </button>
             {langMenuOpen ? (
               <div className="ss-reader__lang-menu" role="menu">
-                {UI_LOCALES.map((l) => (
+                {UI_LOCALES.filter((l) => l.code !== book.src).map((l) => (
                   <button
                     key={l.code}
                     type="button"
@@ -725,9 +752,23 @@ export function ReaderPage() {
                     }
                     r.hooks?.content?.register?.((contents) => {
                       const doc = contents.document;
-                      doc?.addEventListener('click', (e) =>
-                        handleEpubIframeClick(e, doc, doc.defaultView?.frameElement),
-                      );
+                      doc?.addEventListener('click', (e) => {
+                        const a = e.target?.closest?.('a');
+                        if (a) {
+                          // Внутренняя ссылка (сноска) — запомним точку возврата
+                          // и не открываем словарный попап на цифре ссылки.
+                          const href = a.getAttribute?.('href') || '';
+                          if (href && !/^(https?|mailto|javascript):/i.test(href)) {
+                            const cfi = renditionRef.current?.currentLocation?.()?.start?.cfi;
+                            if (cfi) {
+                              navHistoryRef.current.push(cfi);
+                              setCanNavBack(true);
+                            }
+                          }
+                          return;
+                        }
+                        handleEpubIframeClick(e, doc, doc.defaultView?.frameElement);
+                      }, true);
                     });
                   }}
                   handleTextSelected={handleEpubTextSelected}

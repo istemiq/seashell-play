@@ -12,6 +12,20 @@ export class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error('[Seashell] render error', error, info);
+    // После деплоя хеши lazy-чанков меняются — у открытого приложения
+    // устаревший index.html не находит модуль. Один раз перезагружаем.
+    const msg = String(error?.message || error || '');
+    if (/dynamically imported|importing a module|loading chunk|chunkload/i.test(msg)) {
+      try {
+        const last = Number(sessionStorage.getItem('ss-chunk-reload-ts') || 0);
+        if (Date.now() - last > 5 * 60 * 1000) {
+          sessionStorage.setItem('ss-chunk-reload-ts', String(Date.now()));
+          window.location.reload();
+        }
+      } catch {
+        /* ignore */
+      }
+    }
   }
 
   render() {
@@ -34,6 +48,19 @@ export class ErrorBoundary extends Component {
           <p className="ss-footnote" style={{ margin: '0 0 16px', opacity: 0.7 }}>
             Could not load the app. Check your connection and try again.
           </p>
+          {this.state.error?.message ? (
+            <p
+              style={{
+                margin: '0 0 16px',
+                opacity: 0.45,
+                fontSize: 12,
+                fontFamily: 'monospace',
+                wordBreak: 'break-word',
+              }}
+            >
+              {String(this.state.error.message).slice(0, 200)}
+            </p>
+          ) : null}
           <button
             type="button"
             style={{

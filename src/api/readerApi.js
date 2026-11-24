@@ -58,6 +58,9 @@ export async function translateClientSide(text, { src, dst } = {}) {
       .join('')
       .trim();
     if (!main) return null;
+    // src == dst → эхо исходного слова, перевод не нужен
+    const detected = String(data?.[2] ?? '').split('-')[0].toLowerCase();
+    if (detected && detected === String(tl).split('-')[0].toLowerCase()) return null;
     const out = [main];
     for (const block of Array.isArray(data?.[1]) ? data[1] : []) {
       for (const tr of Array.isArray(block?.[1]) ? block[1] : []) {

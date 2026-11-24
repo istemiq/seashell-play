@@ -157,6 +157,10 @@ async function googleTranslate(word, src, dst) {
       .map((seg) => String(seg?.[0] ?? ''))
       .join('')
       .trim();
+    // src == dst → Google возвращает слово как есть; такой «перевод» бесполезен
+    const detected = String(data?.[2] ?? '').split('-')[0].toLowerCase();
+    const tlBase = String(tl).split('-')[0].toLowerCase();
+    if (detected && detected === tlBase) return null;
     const alternatives = [];
     for (const block of Array.isArray(data?.[1]) ? data[1] : []) {
       for (const tr of Array.isArray(block?.[1]) ? block[1] : []) {

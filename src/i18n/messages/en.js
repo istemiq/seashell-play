@@ -1199,6 +1199,7 @@ export default {
   'reader.downloadError': 'Failed to download the book',
   'reader.lookupFailed': 'No definition found',
   'reader.translateTo': 'Translate to',
+  'reader.navBack': 'Back',
   'reader.dictSource': 'Source: Wiktionary (CC BY-SA)',
   'reader.srcGoogle': 'Source: Google Translate',
   'reader.srcMyMemory': 'Source: MyMemory',

@@ -2028,6 +2028,32 @@ html[dir='rtl'] .seashell-crt .seashell-card-lang-shell__head .ss-modal-dismiss 
   font-size: 0;
 }
 
+/* Кнопка возврата со сноски на место чтения */
+.seashell-crt .ss-reader__navback {
+  position: absolute;
+  top: calc(6px + var(--tg-safe-area-inset-top, 0px));
+  left: 6px;
+  z-index: 21;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--crt-border);
+  background: var(--ss-popup-bg, var(--crt-bg-elev));
+  color: var(--crt-fg-dim);
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 0.15s ease;
+}
+
+.seashell-crt .ss-reader__navback:hover,
+.seashell-crt .ss-reader__navback:active {
+  opacity: 1;
+  color: var(--crt-fg);
+}
+
 /* Полноэкранный режим чтения */
 .seashell-crt .ss-reader__lang-btn {
   position: absolute;
