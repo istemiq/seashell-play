@@ -465,9 +465,12 @@ export function ReaderPage() {
 
   const bookSrcRef = useRef(null);
   bookSrcRef.current = book?.src ?? null;
-  // dst — язык перевода: выбранный пользователем или язык словарных карточек
+  // dst — язык перевода: выбранный пользователем или язык словарных карточек.
+  // Сохранённый выбор, равный языку книги, игнорируем — иначе после сокрытия
+  // его из меню он навсегда застрял бы «переводом в тот же язык».
   const defineDstRef = useRef(resolveContentLocaleForApi());
-  defineDstRef.current = translateLang || resolveContentLocaleForApi();
+  defineDstRef.current =
+    translateLang && translateLang !== book?.src ? translateLang : resolveContentLocaleForApi();
   const translateDst = defineDstRef.current;
 
   const openLookup = (hit) => {
@@ -480,7 +483,7 @@ export function ReaderPage() {
       .then(async (data) => {
         // Google банит DC-адреса сервера — пробуем напрямую из браузера:
         // и когда перевода нет совсем, и когда сервер дал шумный MyMemory.
-        if (!data?.translations?.length || data.translationsSource === 'mymemory') {
+        if (!data?.translations?.length) {
           const tr = await translateClientSide(w, {
             src: bookSrcRef.current,
             dst: defineDstRef.current,
