@@ -83,8 +83,6 @@ export function PatternPracticePage() {
   const [view, setView] = useState('learn'); // 'learn' | 'practice'
   const [turns, setTurns] = useState([]);
   const [repeatResults, setRepeatResults] = useState({}); // idx → {ok, heard}
-  const [blankInputs, setBlankInputs] = useState({}); // idx → string
-  const [blankResults, setBlankResults] = useState({}); // idx → 'ok' | 'miss' | 'shown'
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -102,10 +100,7 @@ export function PatternPracticePage() {
     () => (Array.isArray(patternMeta?.examples) ? patternMeta.examples : []),
     [patternMeta],
   );
-  const blanks = useMemo(
-    () => (Array.isArray(patternMeta?.blanks) ? patternMeta.blanks : []),
-    [patternMeta],
-  );
+
   // turns[0] — сид-обмен (якорь); попытки — всё после него.
   const attempts = useMemo(
     () =>
@@ -193,8 +188,6 @@ export function PatternPracticePage() {
   const resetAttemptState = useCallback(() => {
     setRepeatResults({});
     repeatResultsRef.current = {};
-    setBlankInputs({});
-    setBlankResults({});
     setView('learn');
   }, []);
 
@@ -438,16 +431,6 @@ export function PatternPracticePage() {
     return () => setCustomBackHandler(null);
   }, [handleBack]);
 
-  const checkBlank = useCallback(
-    (i) => {
-      const blank = blanks[i];
-      if (!blank) return;
-      const ok = normalizeSpeech(blankInputs[i]) === normalizeSpeech(blank.answer);
-      setBlankResults((prev) => ({ ...prev, [i]: ok ? 'ok' : 'miss' }));
-    },
-    [blanks, blankInputs],
-  );
-
   const repeatMicHandlers = (i) =>
     repeatVoice.voiceMode === 'hold'
       ? {
@@ -640,75 +623,12 @@ export function PatternPracticePage() {
     </>
   );
 
-  const blankParts = (prompt) => {
-    const idx = prompt.indexOf('___');
-    if (idx < 0) return [prompt, ''];
-    return [prompt.slice(0, idx), prompt.slice(idx + 3)];
-  };
-
   const practiceTab = (
     <>
-      {blanks.length ? (
-        <Group header={<GroupHeader mode="secondary">{tr('practice.patternBlanks')}</GroupHeader>}>
-          {blanks.map((b, i) => {
-            const res = blankResults[i];
-            const [before, after] = blankParts(b.prompt);
-            return (
-              <Box
-                key={`${i}-${b.prompt.slice(0, 12)}`}
-                className={`ss-pattern-blank${res ? ` ss-pattern-blank--${res}` : ''}`}
-              >
-                <div className="ss-pattern-blank__text" dir="auto">
-                  {before}
-                  <input
-                    className="ss-pattern-blank__input"
-                    value={blankInputs[i] ?? ''}
-                    placeholder="…"
-                    disabled={res === 'ok' || res === 'shown'}
-                    onChange={(e) =>
-                      setBlankInputs((prev) => ({ ...prev, [i]: e.target.value }))
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        checkBlank(i);
-                      }
-                    }}
-                  />
-                  {after}
-                </div>
-                <div className="ss-pattern-blank__row">
-                  {res !== 'ok' && res !== 'shown' ? (
-                    <Button
-                      mode="secondary"
-                      size="s"
-                      onClick={() => checkBlank(i)}
-                      disabled={!String(blankInputs[i] ?? '').trim()}
-                    >
-                      {tr('practice.patternCheck')}
-                    </Button>
-                  ) : null}
-                  {res === 'miss' ? (
-                    <Button
-                      mode="secondary"
-                      size="s"
-                      onClick={() => setBlankResults((prev) => ({ ...prev, [i]: 'shown' }))}
-                    >
-                      {tr('practice.patternShowAnswer')}
-                    </Button>
-                  ) : null}
-                  {res === 'ok' ? (
-                    <Footnote className="ss-pattern-blank__ok">{tr('practice.repeatMatch')}</Footnote>
-                  ) : null}
-                  {res === 'shown' ? (
-                    <Footnote className="ss-pattern-blank__answer">→ {b.answer}</Footnote>
-                  ) : null}
-                </div>
-              </Box>
-            );
-          })}
-        </Group>
-      ) : null}
+      <Box className="ss-pattern-task">
+        <Text>{tr('practice.patternTask')}</Text>
+        {turns[0]?.reply ? <Footnote>{turns[0].reply}</Footnote> : null}
+      </Box>
 
       {attempts.length ? (
         <Group

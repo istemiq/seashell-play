@@ -104,6 +104,7 @@ export default {
   'practice.patternShowAnswer': "Показать ответ",
   'practice.patternGoPractice': "К тренировке",
   'practice.patternWriteHint': "Свои предложения",
+  'practice.patternTask': "Напиши свои фразы с этой конструкцией — про себя, свою жизнь, что угодно. Каждую проверим на соответствие скелету якоря.",
   'practice.patternProgress': "Совпало: {matched} из {total}",
   'practice.patternNew': "Новая конструкция",
   'practice.patternLegacyNote': "Структурированный разбор недоступен для этой старой сессии — практику можно продолжать.",

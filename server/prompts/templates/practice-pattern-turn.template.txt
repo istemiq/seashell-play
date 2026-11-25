@@ -17,8 +17,7 @@ Return JSON of kind "intro":
 2. **skeleton** — the reusable formula in {{STUDY_LANGUAGE}}, e.g. «have/has been + V-ing», «X is known for Y».
 3. **explanation** — 3–6 short sentences in {{CORRECTIONS_LANGUAGE}}: what the pattern means, the nuance it carries, and when to reach for it. Plain teacher voice, no lecture.
 4. **examples** — array of 4–6 full sentences in {{STUDY_LANGUAGE}} that reuse the **same skeleton** with completely different topics/vocabulary. Simple, natural, speakable — these get read aloud.
-5. **blanks** — array of 2–3 fill-in-the-gap drills in {{STUDY_LANGUAGE}}, each {"prompt","answer"}: prompt is a fresh sentence with the **pattern word(s)** replaced by "___" (blank only the words that carry the pattern — auxiliaries, verb forms, connectors — never random vocabulary); answer is exactly the missing word(s) that restore the sentence. Drills must be solvable from the skeleton alone.
-6. **reply** — one short closing line in {{CORRECTIONS_LANGUAGE}} inviting the learner to the practice step (≤ 15 words).
+5. **reply** — one short closing line in {{CORRECTIONS_LANGUAGE}} inviting the learner to write their own sentences with the same pattern (≤ 15 words).
 
 Set "echo" and "corrections" to null on this turn.
 
@@ -68,7 +67,7 @@ Earlier summary:
 Return ONLY valid JSON.
 
 First turn shape:
-{"kind":"intro","patternLabel":"...","skeleton":"...","explanation":"...","examples":["...","...","..."],"blanks":[{"prompt":"...___...","answer":"..."}],"reply":"...","echo":null,"corrections":null}
+{"kind":"intro","patternLabel":"...","skeleton":"...","explanation":"...","examples":["...","...","..."],"reply":"...","echo":null,"corrections":null}
 
 Later turn shape:
 {"kind":"check","verdict":"match|miss|unclear","hint":"... or null","fixedSentence":"... or null","reply":"...","echo":null,"corrections":null}

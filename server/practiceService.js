@@ -378,7 +378,6 @@ export async function runPatternPracticeTurn({
       skeleton: turn.skeleton ?? null,
       explanation: turn.explanation ?? null,
       examples: Array.isArray(turn.examples) ? turn.examples : [],
-      blanks: Array.isArray(turn.blanks) ? turn.blanks : [],
     };
     await setPracticeSessionPatternMeta(session.id, meta);
     session.pattern_meta = meta;

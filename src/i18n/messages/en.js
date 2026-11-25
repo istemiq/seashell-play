@@ -122,6 +122,7 @@ export default {
   'practice.patternShowAnswer': 'Show answer',
   'practice.patternGoPractice': 'Practice this pattern',
   'practice.patternWriteHint': 'Your own sentences',
+  'practice.patternTask': 'Write your own sentences using this pattern — about yourself or anything you know. Each one gets checked against the anchor’s skeleton.',
   'practice.patternProgress': '{matched} of {total} match the pattern',
   'practice.patternNew': 'New pattern',
   'practice.patternLegacyNote': 'Structured analysis is unavailable for this older session — you can still practice.',

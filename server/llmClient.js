@@ -1315,13 +1315,6 @@ function normalizePatternIntro(obj) {
     .map((s) => String(s ?? '').trim())
     .filter(Boolean)
     .slice(0, 6);
-  const blanks = (Array.isArray(obj.blanks) ? obj.blanks : [])
-    .map((b) => ({
-      prompt: str(typeof b === 'object' && b !== null ? b.prompt : null),
-      answer: str(typeof b === 'object' && b !== null ? b.answer : null),
-    }))
-    .filter((b) => b.prompt.includes('___') && b.answer)
-    .slice(0, 3);
   const reply = str(obj.reply) || explanation || patternLabel;
   if (!explanation && !examples.length && !reply) {
     throw new Error('Empty intro in pattern response');
@@ -1332,7 +1325,6 @@ function normalizePatternIntro(obj) {
     skeleton: skeleton || null,
     explanation: explanation || reply,
     examples,
-    blanks,
     echo: null,
     corrections: null,
     reply: reply || explanation,

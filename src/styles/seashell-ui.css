@@ -2554,3 +2554,14 @@ html[dir='rtl'] .seashell-crt .seashell-card-lang-shell__head .ss-modal-dismiss 
   margin-top: 2px;
   color: var(--crt-accent);
 }
+.ss-pattern-task {
+  padding: var(--ss-space-cell-y, 12px) 12px;
+  border-left: 3px solid var(--crt-accent);
+  background: var(--crt-accent-muted);
+  border-radius: 0 8px 8px 0;
+  margin-bottom: 4px;
+}
+.ss-pattern-task .ss-footnote,
+.ss-pattern-task > * + * {
+  margin-top: 4px;
+}
