@@ -59,6 +59,8 @@ export function usePracticeVoiceInput({
   const baseMode = voiceInputMode();
   const mode = tapToToggle && baseMode === 'hold' ? 'toggle-record' : baseMode;
   const recRef = useRef(null);
+  const onTranscriptRef = useRef(onTranscript);
+  onTranscriptRef.current = onTranscript;
   const mediaRecRef = useRef(null);
   const chunksRef = useRef([]);
   const holdStartedAtRef = useRef(0);
@@ -143,7 +145,7 @@ export function usePracticeVoiceInput({
       try {
         const sttLang = normalizeSttLanguage(speechLang);
         const text = await postSttTranscribe(blob, { lang: sttLang });
-        if (text) onTranscript(text);
+        if (text) onTranscriptRef.current(text);
         else setVoiceError(t('errors.speechFailed'));
       } catch (e) {
         setVoiceError(e?.message || t('errors.speechFailed'));
@@ -151,7 +153,7 @@ export function usePracticeVoiceInput({
         setTranscribing(false);
       }
     },
-    [onTranscript, speechLang, t],
+    [speechLang, t],
   );
 
   const startMediaRecording = useCallback(async () => {
@@ -295,8 +297,10 @@ export function usePracticeVoiceInput({
     rec.onresult = (ev) => {
       pendingResultRef.current = false;
       clearTimeout(pendingResultTimerRef.current);
-      const text = ev.results?.[0]?.[0]?.transcript?.trim();
-      if (text) onTranscript(text);
+      // Android WebView can keep earlier results in ev.results — take the newest one.
+      const results = ev.results;
+      const text = results?.[results.length - 1]?.[0]?.transcript?.trim();
+      if (text) onTranscriptRef.current(text);
     };
 
     rec.onerror = (ev) => {
@@ -317,7 +321,7 @@ export function usePracticeVoiceInput({
 
     recRef.current = rec;
     return rec;
-  }, [disposeRecognizer, onTranscript, speechLang, t]);
+  }, [disposeRecognizer, speechLang, t]);
 
   useEffect(() => {
     disposeRecognizer();
@@ -363,11 +367,13 @@ export function usePracticeVoiceInput({
     }
     if (blockStart || transcribing) return;
     setVoiceError(null);
+    // A fresh recognizer per phrase: a reused one on Android can replay the previous phrase.
+    disposeRecognizer();
     const rec = ensureRecognizer();
     if (!rec) return;
     setListening(true);
     safeStartRecognizer(rec);
-  }, [blockStart, ensureRecognizer, finishRecognition, listening, mode, safeStartRecognizer, toggleRecordVoice, transcribing]);
+  }, [blockStart, disposeRecognizer, ensureRecognizer, finishRecognition, listening, mode, safeStartRecognizer, toggleRecordVoice, transcribing]);
 
   const onVoicePointerDown = useCallback(
     (ev) => {

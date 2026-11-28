@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { ReactReader } from 'react-reader';
 
 import { PracticeDictionaryAddBar } from '../components/PracticeDictionaryAddBar.jsx';
@@ -24,6 +23,7 @@ import { resolveContentLocaleForApi } from '../utils/contentLocale.js';
 import { loadSettings, updateSettings } from '../utils/settings.js';
 import { UI_LOCALES } from '../i18n/config.js';
 import { setCustomBackHandler } from '../utils/backNavigation.js';
+import { useNavigateHome } from '../utils/useNavigateBackOrHome.js';
 import { listBooks, getBook, saveBook, deleteBook } from '../utils/bookStorage.js';
 import { getWebApp } from '../platform/telegramApp.js';
 import { READER_CATALOG } from '../data/readerCatalog.js';
@@ -138,7 +138,7 @@ function buildBookFromRaw(name, arrayBuffer) {
 }
 
 export function ReaderPage() {
-  const navigate = useNavigate();
+  const goHome = useNavigateHome();
   const { t } = useI18n();
   const [location, setLocation] = useState(0);
   const [book, setBook] = useState(null);
@@ -639,9 +639,9 @@ export function ReaderPage() {
       setLocation(0);
       resetReaderState();
     } else {
-      navigate('/');
+      goHome();
     }
-  }, [lookup, selectedText, adding, addedText, immersive, book, navigate, exitImmersive, handleNavBack]);
+  }, [lookup, selectedText, adding, addedText, immersive, book, goHome, exitImmersive, handleNavBack]);
 
   // Системный «назад»: закрыть открытую книгу → каталог; иначе → главная.
   useEffect(() => {

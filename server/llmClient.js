@@ -1316,6 +1316,7 @@ function normalizePatternIntro(obj) {
     .filter(Boolean)
     .slice(0, 6);
   const reply = str(obj.reply) || explanation || patternLabel;
+  const fixedAnchor = str(obj.fixedAnchor) || null;
   if (!explanation && !examples.length && !reply) {
     throw new Error('Empty intro in pattern response');
   }
@@ -1325,6 +1326,7 @@ function normalizePatternIntro(obj) {
     skeleton: skeleton || null,
     explanation: explanation || reply,
     examples,
+    fixedAnchor,
     echo: null,
     corrections: null,
     reply: reply || explanation,
@@ -1337,6 +1339,7 @@ function normalizePatternCheck(obj) {
   const str = (v) => (v == null ? '' : String(v).trim());
   let verdict = str(obj.verdict).toLowerCase();
   const hint = str(obj.hint ?? obj.corrections) || null;
+  const mistakes = str(obj.mistakes) || null;
   const fixedSentence = str(obj.fixedSentence ?? obj.echo) || null;
   if (!['match', 'miss', 'unclear'].includes(verdict)) {
     verdict = hint ? 'miss' : 'match';
@@ -1345,11 +1348,17 @@ function normalizePatternCheck(obj) {
   if (!reply) {
     reply = verdict === 'match' ? 'Good — same pattern.' : hint || 'Try again.';
   }
+  // Ошибки вне шаблона: при «miss» дописываем к подсказке, при «match» показываем вместо похвалы.
+  let corrections = hint;
+  if (mistakes) {
+    if (verdict === 'match') reply = mistakes;
+    else corrections = hint ? `${hint} ${mistakes}` : mistakes;
+  }
   return {
     kind: 'check',
     verdict,
     echo: fixedSentence,
-    corrections: hint,
+    corrections,
     reply,
     replyTts: null,
   };

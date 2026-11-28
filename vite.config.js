@@ -37,7 +37,9 @@ export default defineConfig(({ mode }) => {
         transformIndexHtml(html) {
           const buildId = process.env.SEASHELL_BUILD_ID || String(Date.now());
           let out = html.replace(/<\/head>/i, `    <meta name="seashell-build" content="${buildId}" />\n  </head>`);
-          out = out.replace(/(\.\/assets\/[^"?]+\.(?:js|css))(?=")/g, `$1?v=${buildId}`);
+          // Только CSS: у JS-чанков хеш в имени, а ?v= на входном скрипте делает его другим URL,
+          // чем `import './index-*.js'` из lazy-чанков, — модуль грузится дважды (два React-корня, два I18n-контекста).
+          out = out.replace(/(\.\/assets\/[^"?]+\.css)(?=")/g, `$1?v=${buildId}`);
           return out;
         },
       },

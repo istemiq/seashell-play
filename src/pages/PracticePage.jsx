@@ -42,6 +42,7 @@ import { useAutofocusInput } from '../hooks/useAutofocusInput.js';
 import { usePremium } from '../hooks/usePremium.js';
 import { useEscapeBack } from '../hooks/useEscapeBack.js';
 import { setCustomBackHandler } from '../utils/backNavigation.js';
+import { useNavigateHome } from '../utils/useNavigateBackOrHome.js';
 import { useLearnLocale, isStudyTtsSupported, isStudySttSupported } from '../hooks/useLearnLocale.js';
 import { fetchUserLimits } from '../api/userApi.js';
 import { runWithAdRetry, isAdUnavailableError } from '../utils/limitsGate.js';
@@ -67,6 +68,7 @@ function turnPickKey(turnIndex, field) {
 export function PracticePage() {
   const splitModalMount = useContext(SplitModalSlotContext);
   const navigate = useNavigate();
+  const goHome = useNavigateHome();
   const [searchParams] = useSearchParams();
   const querySessionId = searchParams.get('session');
   const { t: tr, tb } = useI18n();
@@ -359,8 +361,8 @@ export function PracticePage() {
     }
     void discardEmptyPracticeSession(sessionId, turns);
     saveFreePracticeSessionId(null);
-    navigate('/');
-  }, [showHistory, navigate, sessionId, turns]);
+    goHome();
+  }, [showHistory, goHome, sessionId, turns]);
 
   useEscapeBack(handleBack);
 

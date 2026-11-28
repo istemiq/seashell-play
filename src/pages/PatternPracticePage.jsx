@@ -27,6 +27,7 @@ import { useAutofocusInput } from '../hooks/useAutofocusInput.js';
 import { usePremium } from '../hooks/usePremium.js';
 import { useEscapeBack } from '../hooks/useEscapeBack.js';
 import { setCustomBackHandler } from '../utils/backNavigation.js';
+import { useNavigateHome } from '../utils/useNavigateBackOrHome.js';
 import {
   isStudySttSupported,
   isStudyTtsSupported,
@@ -68,6 +69,7 @@ const formatDate = (ts) => {
 export function PatternPracticePage() {
   const splitModalMount = useContext(SplitModalSlotContext);
   const navigate = useNavigate();
+  const goHome = useNavigateHome();
   const [searchParams] = useSearchParams();
   const querySessionId = searchParams.get('session');
   const { t: tr, tb } = useI18n();
@@ -103,8 +105,9 @@ export function PatternPracticePage() {
 
   // turns[0] — сид-обмен (якорь); попытки — всё после него.
   const attempts = useMemo(
-    () =>
-      turns
+    () => {
+      const loose = (s) => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      return turns
         .filter((t) => !t.opening)
         .slice(1)
         .map((t) => ({
@@ -112,7 +115,11 @@ export function PatternPracticePage() {
           verdict: t.corrections ? 'miss' : 'match',
           hint: t.corrections ?? null,
           fixedSentence: t.echo ?? null,
-        })),
+          // Шаблон совпал, но в предложении были другие ошибки — их разбор лежит в reply.
+          note:
+            !t.corrections && t.echo && loose(t.echo) !== loose(t.userText) ? t.reply ?? null : null,
+        }));
+    },
     [turns],
   );
   const matchedCount = attempts.filter((a) => a.verdict === 'match').length;
@@ -423,8 +430,8 @@ export function PatternPracticePage() {
   const handleBack = useCallback(() => {
     void discardEmptyPracticeSession(sessionId, turns);
     savePatternPracticeSessionId(learnLocale, null);
-    navigate('/', { replace: true });
-  }, [navigate, sessionId, turns, learnLocale]);
+    goHome();
+  }, [goHome, sessionId, turns, learnLocale]);
 
   useEffect(() => {
     setCustomBackHandler(handleBack);
@@ -660,6 +667,7 @@ export function PatternPracticePage() {
               {a.verdict !== 'match' && a.hint ? (
                 <Footnote className="ss-pattern-attempt__hint">{a.hint}</Footnote>
               ) : null}
+              {a.note ? <Footnote className="ss-pattern-attempt__hint">{a.note}</Footnote> : null}
               {a.fixedSentence ? (
                 <Footnote className="ss-pattern-attempt__fixed" dir="auto">
                   → {a.fixedSentence}

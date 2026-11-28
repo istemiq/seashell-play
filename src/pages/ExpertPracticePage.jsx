@@ -14,6 +14,7 @@ import {
   Spinner,
   Snackbar,
   Cell,
+  Button,
 } from '../components/Ui.jsx';
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -52,6 +53,7 @@ import {
 } from '../utils/practiceSession.js';
 import { setCustomBackHandler } from '../utils/backNavigation.js';
 import { usePracticeDialogGate } from '../hooks/usePracticeDialogGate.js';
+import { useNavigateBackOrHome, useNavigateHome } from '../utils/useNavigateBackOrHome.js';
 
 function turnPickKey(turnIndex, field) {
   return `${turnIndex}:${field}`;
@@ -61,6 +63,8 @@ function turnPickKey(turnIndex, field) {
 export function ExpertPracticePage() {
   const splitModalMount = useContext(SplitModalSlotContext);
   const navigate = useNavigate();
+  const goHome = useNavigateHome();
+  const goBackToPractice = useNavigateBackOrHome('/practice');
   const { expertId: routeExpertId } = useParams();
   const [searchParams] = useSearchParams();
   const querySessionId = searchParams.get('session');
@@ -480,8 +484,8 @@ export function ExpertPracticePage() {
     void discardEmptyPracticeSession(sessionId, turns);
     if (expertId) saveExpertPracticeSessionId(expertId, null);
     setHubTab('history');
-    navigate('/');
-  }, [navigate, sessionId, turns, expertId]);
+    goHome();
+  }, [goHome, sessionId, turns, expertId]);
 
   const handleBack = useCallback(() => {
     if (inEditor) {
@@ -497,9 +501,9 @@ export function ExpertPracticePage() {
     } else if (hubTab === 'new') {
       setHubTab('history');
     } else {
-      navigate('/practice');
+      goBackToPractice();
     }
-  }, [inEditor, showHistory, inChat, hubTab, navigate, backFromChat, closeEditor]);
+  }, [inEditor, showHistory, inChat, hubTab, goBackToPractice, backFromChat, closeEditor]);
 
   useEscapeBack(handleBack);
 

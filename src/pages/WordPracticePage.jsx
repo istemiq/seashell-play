@@ -19,7 +19,7 @@ import {
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PracticeLevelPicker } from '../components/PracticeLevelPicker.jsx';
 import { SplitModalSlotContext } from '../context/SplitModalSlotContext.js';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { PracticeBubble } from '../components/PracticeBubble.jsx';
 import { PracticeEchoText } from '../components/PracticeEchoText.jsx';
 import { PracticeTappableText } from '../components/PracticeTappableText.jsx';
@@ -34,6 +34,7 @@ import { usePracticeVoiceInput } from '../hooks/usePracticeVoiceInput.js';
 import { useAutofocusInput } from '../hooks/useAutofocusInput.js';
 import { usePremium } from '../hooks/usePremium.js';
 import { useEscapeBack } from '../hooks/useEscapeBack.js';
+import { useNavigateBackOrHome } from '../utils/useNavigateBackOrHome.js';
 import { useLearnLocale, isStudyTtsSupported, isStudySttSupported } from '../hooks/useLearnLocale.js';
 import { dictMessageForLearn, practiceStudyLangLabel } from '../utils/contentLocale.js';
 import { speechLocaleForLearn } from '../utils/studySpeech.js';
@@ -53,7 +54,7 @@ import { usePracticeDialogGate } from '../hooks/usePracticeDialogGate.js';
 
 export function WordPracticePage() {
   const splitModalMount = useContext(SplitModalSlotContext);
-  const navigate = useNavigate();
+  const goBack = useNavigateBackOrHome('/dictionary');
   const { wordId: wordIdParam } = useParams();
   const wordId = parseInt(String(wordIdParam ?? ''), 10);
   const { t: tr, tb } = useI18n();
@@ -316,8 +317,8 @@ export function WordPracticePage() {
   const handleBack = useCallback(() => {
     void discardEmptyPracticeSession(sessionId, turns);
     if (Number.isFinite(wordId)) saveWordPracticeSessionId(wordId, null);
-    navigate('/dictionary');
-  }, [navigate, sessionId, turns, wordId]);
+    goBack();
+  }, [goBack, sessionId, turns, wordId]);
 
   useEscapeBack(handleBack);
 

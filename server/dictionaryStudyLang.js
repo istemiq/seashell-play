@@ -1724,22 +1724,20 @@ export function practicePatternSystemPrompt(targetLang, practiceLevel) {
   const study = getStudyLangMeta(targetLang);
   const levelHint = practiceLevelSystemHint(practiceLevel, study.nameEn);
   return (
-    'You output only valid JSON when asked. No markdown fences. Keys: echo, corrections, reply, replyTts.' +
+    'You output only valid JSON when asked. No markdown fences. ' +
+    'Intro turn keys: kind, patternLabel, skeleton, explanation, examples, reply, fixedAnchor. ' +
+    'Check turn keys: kind, mistakes, fixedSentence, verdict, hint, reply. ' +
     practiceReplyTtsHint(study) +
     ` ${levelHint} ` +
     'Sentence-pattern drill in ' +
     study.nameEn +
-    ': one fixed anchor skeleton; turn 1 teaches it; later turns grade learner lines ONLY against that anchor skeleton. ' +
-    'Later turns: if learner skeleton differs from anchor, corrections is REQUIRED (never null); do not re-teach their sentence as a new pattern. ' +
-    'Corrections in learner L1 when the user misses the anchor pattern; null only when skeleton matches anchor. ' +
-    'Reply body: explanation/reaction ONLY in learner L1; parallel examples and write-sentence ask ONLY in ' +
+    ': one fixed anchor skeleton; turn 1 checks the anchor itself and teaches its pattern. ' +
+    'Later turns: first list every real mistake and fix the learner line keeping their words (mistakes, fixedSentence), ' +
+    'then judge only the structure against the anchor skeleton (verdict, hint); a slip inside the right structure is still a match. ' +
+    'Never re-teach the learner sentence as a new pattern. Never invent mistakes. ' +
+    'Explanation, hint, mistakes and reply in learner L1; examples, skeleton and fixedSentence in ' +
     study.nameEn +
-    '. Never explain the pattern in ' +
-    study.nameEn +
-    ' when learner L1 differs. ' +
-    'Echo: light ' +
-    study.nameEn +
-    ' fixes only. On the first turn (anchor submission), echo and corrections must be null.'
+    '. Address the learner informally (in Russian «ты», never «вы»).'
   );
 }
 

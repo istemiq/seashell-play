@@ -6,6 +6,9 @@ import { App } from '@capacitor/app';
 import { getWebApp } from '../platform/telegramApp.js';
 import { runCustomBackHandler } from '../utils/backNavigation.js';
 import { registerRootBackPress, resetRootBackPress } from '../utils/appExitBack.js';
+import { appHistoryIndex, preserveRouterHistoryIndex } from '../utils/useNavigateBackOrHome.js';
+
+if (typeof window !== 'undefined') preserveRouterHistoryIndex();
 
 function isHomePath(pathname, homePath) {
   const p = String(pathname ?? '');
@@ -32,10 +35,10 @@ export function useAppBackNavigation({ homePath = '/', onExitHint } = {}) {
 
     if (!isHomePath(location.pathname, homePath)) {
       resetRootBackPress();
-      if (window.history.length > 1) {
+      if (appHistoryIndex() > 0) {
         navigate(-1);
       } else {
-        navigate(homePath);
+        navigate(homePath, { replace: true });
       }
       return;
     }

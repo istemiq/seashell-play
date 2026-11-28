@@ -34,6 +34,7 @@ export class ErrorBoundary extends Component {
         <div
           className="boot-loader seashell-crt"
           style={{
+            flexDirection: 'column',
             padding: 24,
             boxSizing: 'border-box',
             fontFamily: 'system-ui, sans-serif',

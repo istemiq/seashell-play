@@ -360,13 +360,15 @@ export async function runPatternPracticeTurn({
   }
 
   const ctx = await loadLlmContext(session);
+  // Later turns grade against the corrected anchor when turn 1 found mistakes in it.
+  const referenceAnchor = isFirstTurn ? seed : session.pattern_meta?.fixedAnchor || seed;
 
   const turn = await generatePracticePatternTurn({
     userText: raw,
     dialogueSummary: ctx.summary,
     historyBlock: ctx.historyBlock,
     contentLocale: locale,
-    patternSeed: seed,
+    patternSeed: referenceAnchor,
     targetLang: study,
     practiceLevel,
   });
@@ -378,6 +380,7 @@ export async function runPatternPracticeTurn({
       skeleton: turn.skeleton ?? null,
       explanation: turn.explanation ?? null,
       examples: Array.isArray(turn.examples) ? turn.examples : [],
+      fixedAnchor: turn.fixedAnchor ?? null,
     };
     await setPracticeSessionPatternMeta(session.id, meta);
     session.pattern_meta = meta;
