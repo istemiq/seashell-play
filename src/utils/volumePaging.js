@@ -1,0 +1,16 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+const VolumePaging = registerPlugin('VolumePaging');
+
+/** Включить/выключить перехват кнопок громкости (только нативный Android). */
+export function setVolumePagingEnabled(enabled) {
+  if (!Capacitor.isNativePlatform?.()) return;
+  VolumePaging.setEnabled?.({ enabled: Boolean(enabled) })?.catch?.(() => {});
+}
+
+/** Подписка на событие кнопок; возвращает unsubscribe. dir: 'up' | 'down'. */
+export function onVolumePagingKey(handler) {
+  const fn = (ev) => handler?.(ev?.detail?.dir);
+  window.addEventListener('seashell:volumekey', fn);
+  return () => window.removeEventListener('seashell:volumekey', fn);
+}

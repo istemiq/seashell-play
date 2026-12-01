@@ -12,7 +12,7 @@ import { makeRateLimiter } from '../routeHelpers.js';
 import { listUserBooks, getUserBookFile, deleteUserBook } from '../userBooks.js';
 
 const CACHE_DIR = path.join(os.tmpdir(), 'seashell-book-cache');
-const MAX_BOOK_BYTES = 20 * 1024 * 1024;
+const MAX_BOOK_BYTES = 64 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 30000;
 
 /**

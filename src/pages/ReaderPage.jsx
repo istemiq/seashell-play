@@ -25,6 +25,8 @@ import { UI_LOCALES } from '../i18n/config.js';
 import { setCustomBackHandler } from '../utils/backNavigation.js';
 import { useNavigateHome } from '../utils/useNavigateBackOrHome.js';
 import { listBooks, getBook, saveBook, deleteBook } from '../utils/bookStorage.js';
+import { setVolumePagingEnabled, onVolumePagingKey } from '../utils/volumePaging.js';
+import { isAndroidNative } from '../platform/runtime.js';
 import { getWebApp } from '../platform/telegramApp.js';
 import { READER_CATALOG } from '../data/readerCatalog.js';
 
@@ -159,6 +161,9 @@ export function ReaderPage() {
   );
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [pageInfo, setPageInfo] = useState(null);
+  const [volumePagingOn, setVolumePagingOn] = useState(
+    () => loadSettings().readerVolumePaging !== false,
+  );
   // В Telegram Desktop (tdesktop/macos) file input в Mini App не открывает пикер —
   // прячем кнопку, загрузка там идёт через отправку файла боту.
   const hideFileInput = ['tdesktop', 'macos'].includes(getWebApp()?.platform ?? '');
@@ -167,6 +172,8 @@ export function ReaderPage() {
   const textAreaRef = useRef(null);
   const contentRef = useRef(null);
   const epubLocationsReady = useRef(false);
+  // CFI, который надо показать, когда книга догрузится (восстановление позиции).
+  const pendingRestoreCfiRef = useRef(null);
 
   const resetReaderState = () => {
     setSelectedText(null);
@@ -179,6 +186,7 @@ export function ReaderPage() {
     navHistoryRef.current = [];
     epubLocationsReady.current = false;
     renditionRef.current = null;
+    pendingRestoreCfiRef.current = null;
   };
 
   const refreshMyBooks = useCallback(() => {
@@ -275,16 +283,20 @@ export function ReaderPage() {
     try {
       const { data, contentType } = await fetchCatalogBook(entry.id);
       const name = `${entry.title} — ${entry.author}`;
-      if (contentType.includes('epub')) {
-        setBook({ kind: 'epub', data, name, src: entry.lang });
-      } else {
-        const text = new TextDecoder('utf-8').decode(data);
-        if (!text.trim() || looksLikeBinary(text)) {
-          setError(t('reader.fileFormat'));
-          return;
-        }
-        setBook({ kind: 'text', text, name, src: entry.lang });
+      const b =
+        contentType.includes('epub')
+          ? { kind: 'epub', data, name, src: entry.lang }
+          : (() => {
+              const text = new TextDecoder('utf-8').decode(data);
+              if (!text.trim() || looksLikeBinary(text)) return null;
+              return { kind: 'text', text, name, src: entry.lang };
+            })();
+      if (!b) {
+        setError(t('reader.fileFormat'));
+        return;
       }
+      setBook(b);
+      persistBook(b);
     } catch {
       setError(t('reader.downloadError'));
     } finally {
@@ -369,11 +381,16 @@ export function ReaderPage() {
     return () => ro?.disconnect();
   }, [book?.kind, updateTextProgress]);
 
-  // Восстановить позицию при открытии книги
+  // Восстановить позицию при открытии книги.
+  // location-проп ReactReader теряется, если сменился до готовности книги,
+  // поэтому CFI дополнительно держим в pendingRestoreCfiRef и вызываем
+  // rendition.display() после book.ready (см. getRendition ниже).
   useEffect(() => {
     if (!posKey) return;
     if (book?.kind === 'epub') {
-      setLocation(localStorage.getItem(posKey) || 0);
+      const saved = localStorage.getItem(posKey);
+      pendingRestoreCfiRef.current = saved || null;
+      setLocation(saved || 0);
     } else if (book?.kind === 'text' && contentRef.current) {
       const saved = localStorage.getItem(`${posKey}-scroll`);
       if (saved) {
@@ -425,6 +442,9 @@ export function ReaderPage() {
                 }
               : null;
           openLookup({ word: text, rect });
+          // Нативное выделение больше не нужно — если его оставить, WebView
+          // продолжает «дотягивать» его хендлами и оно визуально скачет.
+          clearNativeSelection();
         } catch {
           /* ignore */
         }
@@ -442,6 +462,29 @@ export function ReaderPage() {
       /* ignore */
     }
   };
+
+  /** Листание EPUB: кнопки по краям, свайп внутри iframe и клавиши громкости (APK). */
+  const flipEpubPage = (dir) => {
+    const r = renditionRef.current;
+    if (!r) return;
+    if (dir === 'up' || dir === 'prev') r.prev();
+    else r.next();
+  };
+
+  // Клавиши громкости листают страницы только пока открыт EPUB (и включено в настройках).
+  const volumePaging = book?.kind === 'epub' && volumePagingOn;
+  useEffect(() => {
+    if (!volumePaging) {
+      setVolumePagingEnabled(false);
+      return undefined;
+    }
+    setVolumePagingEnabled(true);
+    const off = onVolumePagingKey((dir) => flipEpubPage(dir));
+    return () => {
+      setVolumePagingEnabled(false);
+      off();
+    };
+  }, [volumePaging]);
 
   const handleAddToDictionary = async () => {
     const word = selectedText;
@@ -720,6 +763,22 @@ export function ReaderPage() {
                     {l.nativeName}
                   </button>
                 ))}
+                {isAndroidNative() ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={`ss-reader__lang-item${volumePagingOn ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setVolumePagingOn((v) => {
+                        const next = !v;
+                        updateSettings({ readerVolumePaging: next });
+                        return next;
+                      });
+                    }}
+                  >
+                    {t('reader.volumePaging')}
+                  </button>
+                ) : null}
               </div>
             ) : null}
             <button
@@ -733,6 +792,24 @@ export function ReaderPage() {
             </button>
             {book.kind === 'epub' ? (
               <div className="ss-reader__epub">
+                <button
+                  type="button"
+                  className="ss-reader__pagebtn ss-reader__pagebtn--prev"
+                  onClick={() => flipEpubPage('prev')}
+                  aria-label={t('reader.pagePrev')}
+                  title={t('reader.pagePrev')}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="ss-reader__pagebtn ss-reader__pagebtn--next"
+                  onClick={() => flipEpubPage('next')}
+                  aria-label={t('reader.pageNext')}
+                  title={t('reader.pageNext')}
+                >
+                  ›
+                </button>
                 <ReactReader
                   url={book.data}
                   location={location}
@@ -744,6 +821,14 @@ export function ReaderPage() {
                     if (eb?.locations && !epubLocationsReady.current) {
                       epubLocationsReady.current = true;
                       Promise.resolve(eb.ready)
+                        // Позиция, которая не дошла через location-проп (гонка с загрузкой книги).
+                        .then(() => {
+                          const pending = pendingRestoreCfiRef.current;
+                          if (pending) {
+                            pendingRestoreCfiRef.current = null;
+                            r.display(pending);
+                          }
+                        })
                         .then(() => eb.locations.generate(1024))
                         .then(() => {
                           const total = eb.locations.length();
@@ -755,6 +840,36 @@ export function ReaderPage() {
                     }
                     r.hooks?.content?.register?.((contents) => {
                       const doc = contents.document;
+                      // Свайп листает страницу: обработчик react-reader висит на внешнем
+                      // div и не видит жесты внутри iframe — вешаем свой на epub-документ.
+                      let swipeX = 0;
+                      let swipeY = 0;
+                      let swipeT = 0;
+                      doc?.addEventListener(
+                        'touchstart',
+                        (ev) => {
+                          if (ev.touches?.length !== 1) return;
+                          swipeX = ev.touches[0].clientX;
+                          swipeY = ev.touches[0].clientY;
+                          swipeT = Date.now();
+                        },
+                        { passive: true },
+                      );
+                      doc?.addEventListener(
+                        'touchend',
+                        (ev) => {
+                          const sel = doc.getSelection?.();
+                          if (sel && !sel.isCollapsed) return; // выделение — не листаем
+                          const t = ev.changedTouches?.[0];
+                          if (!t) return;
+                          const dx = t.clientX - swipeX;
+                          const dy = t.clientY - swipeY;
+                          if (Date.now() - swipeT < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 50) {
+                            flipEpubPage(dx < 0 ? 'down' : 'up');
+                          }
+                        },
+                        { passive: true },
+                      );
                       doc?.addEventListener('click', (e) => {
                         const a = e.target?.closest?.('a');
                         if (a) {
