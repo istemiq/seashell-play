@@ -1,5 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { SplitModalSlotContext } from './context/SplitModalSlotContext.js';
@@ -108,6 +110,32 @@ async function refreshProfileState(setUser, setNeedsOnboarding) {
     setNeedsOnboarding(false);
     setUser(profileFromStore());
   }
+}
+
+/** Диплинки seashell://reader → /reader?open=last (ярлык «Читалка» на рабочем столе). */
+function DeepLinkHandler() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform?.()) return undefined;
+    const openUrl = (url) => {
+      try {
+        const u = new URL(String(url));
+        if (u.protocol === 'seashell:' && u.hostname === 'reader') {
+          navigate('/reader?open=last');
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+    CapApp.getLaunchUrl()
+      .then((r) => r?.url && openUrl(r.url))
+      .catch(() => {});
+    const sub = CapApp.addListener('appUrlOpen', (d) => openUrl(d?.url));
+    return () => {
+      sub?.then?.((h) => h.remove()) ?? sub?.remove?.();
+    };
+  }, [navigate]);
+  return null;
 }
 
 function AppRoutes({ fetchedUser }) {
@@ -239,6 +267,7 @@ export function App() {
           <UiStyleBackdrop />
           <div className="seashell-crt-content">
             <HashRouter>
+              <DeepLinkHandler />
               <AppRoutes fetchedUser={fetchedUser} />
               <div
                 ref={setSplitModalMountEl}

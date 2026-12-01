@@ -4,4 +4,6 @@
     <string name="title_activity_main">Seashell Play — НЕ Telegram</string>
     <string name="package_name">ru.sishel.seashell</string>
     <string name="custom_url_scheme">ru.sishel.seashell</string>
+    <string name="shortcut_reader_short">Читалка</string>
+    <string name="shortcut_reader_long">Читалка — продолжить чтение</string>
 </resources>

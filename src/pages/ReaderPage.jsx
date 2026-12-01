@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ReactReader } from 'react-reader';
 
 import { PracticeDictionaryAddBar } from '../components/PracticeDictionaryAddBar.jsx';
@@ -34,6 +35,16 @@ import { READER_CATALOG } from '../data/readerCatalog.js';
 const MAX_SELECTION_LEN = 200;
 /** Больше этого — почти наверняка «сбежавшее» выделение (drag уехал к низу экрана). Гасим сразу. */
 const RUNAWAY_SELECTION_LEN = 1000;
+/** Маркер «последняя открытая книга» для ярлыка «Читалка» (seashell://reader → ?open=last). */
+const LAST_BOOK_KEY = 'reader-last-book';
+
+const saveLastBook = (marker) => {
+  try {
+    localStorage.setItem(LAST_BOOK_KEY, JSON.stringify(marker));
+  } catch {
+    /* storage full — ignore */
+  }
+};
 const TEXT_BLOCK_TAGS = new Set([
   'p', 'v', 'title', 'subtitle', 'text-author',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
@@ -201,13 +212,16 @@ export function ReaderPage() {
 
   useEffect(refreshMyBooks, [refreshMyBooks]);
 
-  const persistBook = (b) => {
+  const persistBook = (b) =>
     saveBook({ name: b.name, kind: b.kind, data: b.data, text: b.text })
       .then((id) => {
-        if (id) refreshMyBooks();
+        if (id) {
+          refreshMyBooks();
+          saveLastBook({ source: 'local', id, name: b.name });
+        }
+        return id;
       })
-      .catch(() => {});
-  };
+      .catch(() => null);
 
   const handleUploadBook = async (e) => {
     const file = e.target.files?.[0];
@@ -244,6 +258,7 @@ export function ReaderPage() {
           return;
         }
         setBook(b);
+        saveLastBook({ source: 'server', id: entry.id, name: entry.name });
         return;
       }
       const b = await getBook(entry.id);
@@ -254,6 +269,7 @@ export function ReaderPage() {
         src: null,
         ...(b.kind === 'epub' ? { data: b.data } : { text: b.text }),
       });
+      saveLastBook({ source: 'local', id: entry.id, name: b.name });
     } catch {
       setError(t('reader.fileFormat'));
     } finally {
@@ -274,6 +290,25 @@ export function ReaderPage() {
       /* ignore */
     }
   };
+
+  // Ярлык «Читалка» (seashell://reader → /reader?open=last): сразу открываем
+  // последнюю книгу — восстановление позиции сработает через pendingRestoreCfiRef.
+  const [searchParams] = useSearchParams();
+  const autoOpenRef = useRef(false);
+  useEffect(() => {
+    if (autoOpenRef.current || book || searchParams.get('open') !== 'last') return;
+    autoOpenRef.current = true;
+    let marker = null;
+    try {
+      marker = JSON.parse(localStorage.getItem(LAST_BOOK_KEY) || 'null');
+    } catch {
+      marker = null;
+    }
+    if (marker?.id && marker.source && marker.name) {
+      void handleOpenMyBook({ id: marker.id, source: marker.source, name: marker.name });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, book]);
 
   const handleOpenCatalogBook = async (entry) => {
     if (loading) return;
