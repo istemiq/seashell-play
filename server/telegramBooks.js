@@ -41,6 +41,11 @@ const HINT = `Пришли мне файл книги документом — �
 
 Оттуда — в читалку: тап по слову → перевод, сохранение в словарь.`;
 
+// Telegram Bot API getFile жёстко режет файлы >20 МБ — объясняем обход, а не «попробуй ещё раз».
+const TOO_BIG = `Файл больше 20 МБ — Telegram не отдаёт такие боту. Открой его прямо в читалке: кнопка загрузки файла там берёт книги любого размера.
+
+Over 20 MB — Telegram won't hand it to the bot. Open it via the upload button inside Reader instead (no size limit).`;
+
 async function handleDocument(msg, chatId, userId) {
   const doc = msg.document;
   const name = String(doc.file_name ?? 'book').slice(0, 200);
@@ -50,7 +55,7 @@ async function handleDocument(msg, chatId, userId) {
     return { handled: true, kind: 'book_bad_ext' };
   }
   if ((doc.file_size ?? 0) > MAX_BOOK_BYTES) {
-    await reply(chatId, 'Файл слишком большой (максимум 20 МБ). / File too large (max 20 MB).');
+    await reply(chatId, TOO_BIG, { replyMarkup: openAppKeyboard() });
     return { handled: true, kind: 'book_too_large' };
   }
 
@@ -62,7 +67,14 @@ async function handleDocument(msg, chatId, userId) {
     });
     const fd = await f.json();
     const filePath = fd?.result?.file_path;
-    if (!fd?.ok || !filePath) throw new Error(fd?.description || 'getFile failed');
+    if (!fd?.ok || !filePath) {
+      const desc = String(fd?.description || '');
+      if (/too big/i.test(desc)) {
+        await reply(chatId, TOO_BIG, { replyMarkup: openAppKeyboard() });
+        return { handled: true, kind: 'book_too_large' };
+      }
+      throw new Error(desc || 'getFile failed');
+    }
 
     const dl = await fetch(`https://api.telegram.org/file/bot${botToken()}/${filePath}`);
     if (!dl.ok) throw new Error(`download HTTP ${dl.status}`);
@@ -78,6 +90,10 @@ async function handleDocument(msg, chatId, userId) {
     );
     return { handled: true, kind: 'book_saved', duplicate };
   } catch (e) {
+    if (e?.message === 'book_too_large') {
+      await reply(chatId, TOO_BIG, { replyMarkup: openAppKeyboard() });
+      return { handled: true, kind: 'book_too_large' };
+    }
     console.error('[bot] document handling failed', e?.message);
     await reply(chatId, 'Не удалось сохранить файл. Попробуй ещё раз. / Failed to save the file, try again.');
     return { handled: true, kind: 'book_failed' };
