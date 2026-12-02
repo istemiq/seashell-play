@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
@@ -112,29 +112,39 @@ async function refreshProfileState(setUser, setNeedsOnboarding) {
   }
 }
 
+// getLaunchUrl() отдаёт ссылку запуска всё время жизни процесса — обрабатываем её один раз.
+let launchUrlHandled = false;
+
 /** Диплинки seashell://reader → /reader?open=last (ярлык «Читалка» на рабочем столе). */
 function DeepLinkHandler() {
   const navigate = useNavigate();
+  // navigate меняется при каждой смене экрана; эффект с ним в зависимостях
+  // заново открывал читалку после выхода на главную.
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
   useEffect(() => {
     if (!Capacitor.isNativePlatform?.()) return undefined;
     const openUrl = (url) => {
       try {
         const u = new URL(String(url));
         if (u.protocol === 'seashell:' && u.hostname === 'reader') {
-          navigate('/reader?open=last');
+          navigateRef.current('/reader?open=last');
         }
       } catch {
         /* ignore */
       }
     };
-    CapApp.getLaunchUrl()
-      .then((r) => r?.url && openUrl(r.url))
-      .catch(() => {});
+    if (!launchUrlHandled) {
+      launchUrlHandled = true;
+      CapApp.getLaunchUrl()
+        .then((r) => r?.url && openUrl(r.url))
+        .catch(() => {});
+    }
     const sub = CapApp.addListener('appUrlOpen', (d) => openUrl(d?.url));
     return () => {
       sub?.then?.((h) => h.remove()) ?? sub?.remove?.();
     };
-  }, [navigate]);
+  }, []);
   return null;
 }
 

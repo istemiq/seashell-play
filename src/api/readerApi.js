@@ -15,6 +15,13 @@ function apiUrl(path) {
   return `${root}${rel}`;
 }
 
+/** fetch с таймаутом: без сети WebView может висеть на запросе минутами. */
+function fetchWithTimeout(url, opts = {}, ms = 6000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, { ...opts, signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
 /**
  * Поиск слова во встроенном словаре (Викисловарь через бэкенд).
  * @returns {Promise<{ word: string, entries: Array }>}
@@ -25,7 +32,7 @@ export async function defineWord(word, { src, dst } = {}) {
   if (dst) q.set('dst', dst);
   let r;
   try {
-    r = await fetch(apiUrl(`/reader/define?${q}`), {
+    r = await fetchWithTimeout(apiUrl(`/reader/define?${q}`), {
       headers: { ...(await buildAuthHeaders()) },
     });
   } catch (e) {
@@ -50,7 +57,7 @@ export async function translateClientSide(text, { src, dst } = {}) {
     `https://translate.googleapis.com/translate_a/single?client=gtx` +
     `&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&dt=bd&q=${encodeURIComponent(text)}`;
   try {
-    const r = await fetch(url);
+    const r = await fetchWithTimeout(url, {}, 4000);
     if (!r.ok) return null;
     const data = await r.json();
     const main = (Array.isArray(data?.[0]) ? data[0] : [])
@@ -73,6 +80,20 @@ export async function translateClientSide(text, { src, dst } = {}) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Двуязычный словарь пары целиком (для офлайн-перевода в читалке).
+ * @returns {Promise<string|null>} JSON-текст {word: {t: [...]}} или null, если словаря для пары нет
+ */
+export async function downloadOfflineDict(src, dst) {
+  const q = new URLSearchParams({ src, dst });
+  const r = await fetch(apiUrl(`/reader/offline-dict?${q}`), {
+    headers: { ...(await buildAuthHeaders()) },
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.text();
 }
 
 /** @returns {Promise<{ data: ArrayBuffer, contentType: string }>} */

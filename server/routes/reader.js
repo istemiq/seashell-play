@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { makeRateLimiter } from '../routeHelpers.js';
 import { listUserBooks, getUserBookFile, deleteUserBook } from '../userBooks.js';
@@ -451,6 +452,35 @@ export function registerReaderRoutes(app) {
     }
 
     return res.json(payload);
+  });
+
+  /**
+   * GET /api/reader/offline-dict?src=en&dst=ru — весь двуязычный словарь пары
+   * одним gzip-JSON: читалка хранит его на устройстве и переводит без сети.
+   */
+  const offlineDictGz = new Map();
+  app.get('/api/reader/offline-dict', limit, (req, res) => {
+    const src = String(req.query.src ?? '').trim().toLowerCase();
+    const dst = String(req.query.dst ?? '').trim().toLowerCase();
+    if (!/^[a-z]{2}$/.test(src) || !/^[a-z]{2}$/.test(dst)) {
+      return res.status(400).json({ error: 'Invalid language pair' });
+    }
+    const key = `${src}-${dst}`;
+    if (!offlineDictGz.has(key)) {
+      let gz = null;
+      try {
+        gz = zlib.gzipSync(fs.readFileSync(path.join(DICT_DIR, `${key}.json`)));
+      } catch {
+        /* словаря для пары нет */
+      }
+      offlineDictGz.set(key, gz);
+    }
+    const gz = offlineDictGz.get(key);
+    if (!gz) return res.status(404).json({ error: 'No dictionary for this pair' });
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    return res.send(gz);
   });
 
   // --- Мои книги: файлы, присланные боту (Desktop-обход для file input) ---

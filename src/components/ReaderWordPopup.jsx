@@ -82,7 +82,9 @@ export function ReaderWordPopup({ anchorRect, word, loading, data, error, onAdd,
                   ? 'reader.srcMyMemory'
                   : data.translationsSource === 'dict'
                     ? 'reader.srcDict'
-                    : 'reader.srcGoogle'
+                    : data.translationsSource === 'mlkit'
+                      ? 'reader.srcMlKit'
+                      : 'reader.srcGoogle'
                 : 'reader.dictSource',
             )}
           </Footnote>

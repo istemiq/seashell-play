@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ReactReader } from 'react-reader';
+import { ReactReader, ReactReaderStyle } from 'react-reader';
 
 import { PracticeDictionaryAddBar } from '../components/PracticeDictionaryAddBar.jsx';
 import { ReaderWordPopup } from '../components/ReaderWordPopup.jsx';
@@ -26,6 +26,8 @@ import { UI_LOCALES } from '../i18n/config.js';
 import { setCustomBackHandler } from '../utils/backNavigation.js';
 import { useNavigateHome } from '../utils/useNavigateBackOrHome.js';
 import { listBooks, getBook, saveBook, deleteBook } from '../utils/bookStorage.js';
+import { ensureOfflineDict, guessWordLang, lookupOfflineDict } from '../utils/offlineDict.js';
+import { ensureOfflineTranslateModels, translateOffline } from '../utils/offlineTranslate.js';
 import { setVolumePagingEnabled, onVolumePagingKey } from '../utils/volumePaging.js';
 import { isAndroidNative } from '../platform/runtime.js';
 import { getWebApp } from '../platform/telegramApp.js';
@@ -35,6 +37,12 @@ import { READER_CATALOG } from '../data/readerCatalog.js';
 const MAX_SELECTION_LEN = 200;
 /** Больше этого — почти наверняка «сбежавшее» выделение (drag уехал к низу экрана). Гасим сразу. */
 const RUNAWAY_SELECTION_LEN = 1000;
+/** Листаем свайпом и громкостью: стрелки react-reader и их поля по 50px по бокам убираем. */
+const EPUB_READER_STYLES = {
+  ...ReactReaderStyle,
+  arrow: { ...ReactReaderStyle.arrow, display: 'none' },
+  reader: { ...ReactReaderStyle.reader, top: 44, left: 10, right: 10, bottom: 8 },
+};
 /** Маркер «последняя открытая книга» для ярлыка «Читалка» (seashell://reader → ?open=last). */
 const LAST_BOOK_KEY = 'reader-last-book';
 
@@ -557,23 +565,66 @@ export function ReaderPage() {
     const rect = hit.rect || { left: 16, right: 16, top: 80, bottom: 80 };
     setLookup({ word: w, rect, loading: true, data: null, error: null, addedWord: null });
     // dst — язык словарных карточек (не UI-локаль): попап и словарь говорят на одном языке
-    defineWord(w, { src: bookSrcRef.current, dst: defineDstRef.current })
+    const langs = { src: bookSrcRef.current, dst: defineDstRef.current };
+    let shown = false;
+    const show = (data) => {
+      shown = true;
+      setLookup((cur) =>
+        cur?.word === w ? { ...cur, loading: false, data, error: data ? null : true } : cur,
+      );
+    };
+    // Результат цепочки заменяет показанный заранее словарь, но пустой — не затирает его.
+    const done = (data) => (data || !shown) && show(data);
+    // Цепочка: сервер → Google из браузера → скачанный словарь → ML Kit на телефоне.
+    const offline = async () => {
+      // У своих книг язык неизвестен — угадываем по алфавиту слова.
+      const offLangs = { ...langs, src: langs.src || guessWordLang(w) };
+      const hit = /\s/.test(w) ? null : await lookupOfflineDict(w, offLangs);
+      if (hit) return { word: hit.word, translations: hit.translations, translationsSource: 'dict' };
+      const mt = await translateOffline(w, offLangs);
+      return mt ? { translations: [mt], translationsSource: 'mlkit' } : null;
+    };
+    const offlineResult = () =>
+      offline()
+        .catch(() => null)
+        .then((data) => data && { word: w, entries: [], ...data });
+    if (navigator.onLine === false) {
+      offlineResult().then(done);
+      return;
+    }
+    // WebView не всегда замечает, что сети нет: если сеть молчит, сразу показываем офлайн-перевод.
+    setTimeout(() => {
+      if (!shown) offlineResult().then((data) => data && !shown && show(data));
+    }, 2500);
+    defineWord(w, langs)
       .then(async (data) => {
         // Google банит DC-адреса сервера — пробуем напрямую из браузера:
         // и когда перевода нет совсем, и когда сервер дал шумный MyMemory.
         if (!data?.translations?.length) {
-          const tr = await translateClientSide(w, {
-            src: bookSrcRef.current,
-            dst: defineDstRef.current,
-          });
+          const tr = await translateClientSide(w, langs);
           if (tr?.length) data = { ...data, translations: tr, translationsSource: 'google' };
         }
-        setLookup((cur) => (cur?.word === w ? { ...cur, loading: false, data } : cur));
+        if (!data?.translations?.length && !data?.entries?.length) {
+          const off = await offline().catch(() => null);
+          if (off) data = { ...data, ...off };
+        }
+        done(data);
       })
-      .catch(() =>
-        setLookup((cur) => (cur?.word === w ? { ...cur, loading: false, error: true } : cur)),
-      );
+      .catch(async () => {
+        const tr = await translateClientSide(w, langs);
+        const google = tr?.length && { word: w, entries: [], translations: tr, translationsSource: 'google' };
+        done(google || (await offlineResult()));
+      });
   };
+
+  const hasBook = Boolean(book);
+  useEffect(() => {
+    // Свои книги (src неизвестен) почти всегда английские — готовим en→dst.
+    const src = book?.src || 'en';
+    if (!hasBook || !translateDst || src === translateDst) return;
+    ensureOfflineDict(src, translateDst);
+    ensureOfflineTranslateModels(src, translateDst);
+  }, [hasBook, book?.src, translateDst]);
 
   /** На таче браузер часто сам выделяет слово по тапу — берём его как слово для попапа. */
   const singleWordSelection = (sel) => {
@@ -753,7 +804,33 @@ export function ReaderPage() {
   return (
     <Panel className={book ? 'ss-panel--reading' : ''}>
       {!immersive && (
-        <PanelHeader before={<PanelHeaderBack onClick={handleBack} />}>
+        <PanelHeader
+          before={<PanelHeaderBack onClick={handleBack} />}
+          after={
+            book ? (
+              <div className="ss-reader__tools">
+                <button
+                  type="button"
+                  className="ss-reader__lang-btn"
+                  onClick={() => setLangMenuOpen((v) => !v)}
+                  aria-label={t('reader.translateTo')}
+                  title={t('reader.translateTo')}
+                >
+                  {translateDst.toUpperCase()}
+                </button>
+                <button
+                  type="button"
+                  className="ss-reader__fs"
+                  onClick={toggleImmersive}
+                  aria-label={t('reader.fullscreen')}
+                  title={t('reader.fullscreen')}
+                >
+                  ⤢
+                </button>
+              </div>
+            ) : null
+          }
+        >
           {book ? book.name : t('reader.title')}
         </PanelHeader>
       )}
@@ -772,16 +849,7 @@ export function ReaderPage() {
                 ‹ {t('reader.navBack')}
               </button>
             ) : null}
-            <button
-              type="button"
-              className="ss-reader__lang-btn"
-              onClick={() => setLangMenuOpen((v) => !v)}
-              aria-label={t('reader.translateTo')}
-              title={t('reader.translateTo')}
-            >
-              {translateDst.toUpperCase()}
-            </button>
-            {langMenuOpen ? (
+            {langMenuOpen && !immersive ? (
               <div className="ss-reader__lang-menu" role="menu">
                 {UI_LOCALES.filter((l) => l.code !== book.src).map((l) => (
                   <button
@@ -816,37 +884,22 @@ export function ReaderPage() {
                 ) : null}
               </div>
             ) : null}
-            <button
-              type="button"
-              className="ss-reader__fs"
-              onClick={toggleImmersive}
-              aria-label={t('reader.fullscreen')}
-              title={t('reader.fullscreen')}
-            >
-              {immersive ? '⤡' : '⤢'}
-            </button>
+            {immersive ? (
+              <button
+                type="button"
+                className="ss-reader__fs ss-reader__fs--float"
+                onClick={toggleImmersive}
+                aria-label={t('reader.fullscreen')}
+                title={t('reader.fullscreen')}
+              >
+                ⤡
+              </button>
+            ) : null}
             {book.kind === 'epub' ? (
               <div className="ss-reader__epub">
-                <button
-                  type="button"
-                  className="ss-reader__pagebtn ss-reader__pagebtn--prev"
-                  onClick={() => flipEpubPage('prev')}
-                  aria-label={t('reader.pagePrev')}
-                  title={t('reader.pagePrev')}
-                >
-                  ‹
-                </button>
-                <button
-                  type="button"
-                  className="ss-reader__pagebtn ss-reader__pagebtn--next"
-                  onClick={() => flipEpubPage('next')}
-                  aria-label={t('reader.pageNext')}
-                  title={t('reader.pageNext')}
-                >
-                  ›
-                </button>
                 <ReactReader
                   url={book.data}
+                  readerStyles={EPUB_READER_STYLES}
                   location={location}
                   locationChanged={handleEpubLocationChanged}
                   getRendition={(r) => {
@@ -899,7 +952,7 @@ export function ReaderPage() {
                           if (!t) return;
                           const dx = t.clientX - swipeX;
                           const dy = t.clientY - swipeY;
-                          if (Date.now() - swipeT < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 50) {
+                          if (Date.now() - swipeT < 800 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
                             flipEpubPage(dx < 0 ? 'down' : 'up');
                           }
                         },

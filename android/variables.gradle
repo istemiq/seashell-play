@@ -13,4 +13,6 @@ ext {
     androidxJunitVersion = '1.1.5'
     androidxEspressoCoreVersion = '3.5.1'
     cordovaAndroidVersion = '10.1.1'
+    // 17.0.3+: libtranslate_jni.so выровнена под 16 KB страницы (требование Google Play)
+    mlkitTranslateVersion = '17.0.3'
 }
