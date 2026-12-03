@@ -10,7 +10,8 @@ export function setVolumePagingEnabled(enabled) {
 
 /** Подписка на событие кнопок; возвращает unsubscribe. dir: 'up' | 'down'. */
 export function onVolumePagingKey(handler) {
-  const fn = (ev) => handler?.(ev?.detail?.dir);
+  // triggerJSEvent из Java кладёт данные прямо в событие (ev.dir), а не в ev.detail.
+  const fn = (ev) => handler?.(ev?.dir ?? ev?.detail?.dir);
   window.addEventListener('seashell:volumekey', fn);
   return () => window.removeEventListener('seashell:volumekey', fn);
 }
