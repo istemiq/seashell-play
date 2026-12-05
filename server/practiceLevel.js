@@ -65,7 +65,7 @@ Learner level: ${m.label}.
 
   const wordBlock = `
 Learner level: ${m.label}.
-- Explanations in learner L1: short and matched to ${m.cefr}.
+- Meaning explanations in "reply": very simple {{STUDY_LANGUAGE}} (synonym or short paraphrase) matched to ${m.cefr} — never in learner L1. Learner L1 is allowed only inside "corrections".
 - Example sentences you model: ${m.vocabulary}.
 - Prompts you give the learner: one simple sentence task; ${m.replyWords.replace('"reply": ', '')}.
 - "corrections": ${m.corrections}.`.trim();
