@@ -1801,10 +1801,12 @@ html[dir='rtl'] .seashell-crt .seashell-card-lang-shell__head .ss-modal-dismiss 
   box-shadow: 0 -8px 24px var(--crt-shell-shadow);
 }
 
+/* Высота панели постоянна: если она меняется при выделении слова, epub пересчитывает страницы и «прыгает». */
 .seashell-crt .ss-reader-bar__in {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-height: 74px;
 }
 
 .seashell-crt .ss-reader-bar__row {
@@ -1840,10 +1842,44 @@ html[dir='rtl'] .seashell-crt .seashell-card-lang-shell__head .ss-modal-dismiss 
 
 .seashell-crt .ss-reader-progress__label {
   flex: none;
+  padding: 6px 0 6px 6px;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: 12px;
   line-height: 1;
   color: var(--crt-text-secondary);
   font-variant-numeric: tabular-nums;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Переход на страницу / процент */
+.seashell-crt .ss-reader-goto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.seashell-crt .ss-reader-goto__range {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--crt-accent, #7db8ff);
+}
+
+.seashell-crt .ss-reader-goto__step {
+  flex: none;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--crt-border);
+  background: none;
+  color: var(--crt-fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 @media (min-width: 720px) {
@@ -2154,7 +2190,21 @@ html[dir='rtl'] .seashell-crt .seashell-card-lang-shell__head .ss-modal-dismiss 
   color: var(--crt-fg);
 }
 .seashell-crt .ss-reader--immersive .ss-reader-bar__in {
+  min-height: 0;
   padding-bottom: 6px;
+}
+
+/* В полноэкранном режиме панель тонкая, а строка выделения всплывает поверх текста. */
+.seashell-crt .ss-reader--immersive .ss-reader-bar {
+  position: relative;
+}
+
+.seashell-crt .ss-reader--immersive .ss-reader-bar__row,
+.seashell-crt .ss-reader--immersive .ss-reader-goto {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(100% + 8px);
 }
 
 /* Мягкая золотая вспышка всего экрана при точном совпадении надиктованного */

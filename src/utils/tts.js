@@ -18,6 +18,13 @@ let speakSeq = 0;
 const mp3BlobCache = new Map();
 const MP3_CACHE_MAX = 48;
 
+/**
+ * Сколько ждать сервер, прежде чем говорить голосом устройства: «остывший» голос
+ * на VPS (выгружен в swap) отвечает до 25 с. Сервер дописывает mp3 в кэш в фоне.
+ */
+const SERVER_TTS_WAIT_MS = 2500;
+const SERVER_TTS_TIMEOUT = Symbol('server-tts-timeout');
+
 const SILENT_WAV =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
@@ -469,18 +476,29 @@ async function speakStudyTextImpl({ line, speakLine, marked, locale, s, onStart 
   let piperError = null;
 
   // Cached Piper mp3 first — fast and supports stress marks (ttsText).
+  // Запрос к серверу, который ещё не ответил к моменту перехода на голос устройства.
+  let pending = null;
   if (piperOk) {
+    pending = postTtsSpeak({
+      text: speakLine,
+      ttsText: marked && marked !== speakLine ? marked : undefined,
+      locale,
+      rate: Number(s.ttsRate) || 0.95,
+    });
+    pending.catch(() => {});
     try {
-      const r = await postTtsSpeak({
-        text: speakLine,
-        ttsText: marked && marked !== speakLine ? marked : undefined,
-        locale,
-        rate: Number(s.ttsRate) || 0.95,
-      });
+      const r = await Promise.race([
+        pending,
+        new Promise((resolve) => setTimeout(() => resolve(SERVER_TTS_TIMEOUT), SERVER_TTS_WAIT_MS)),
+      ]);
       if (stale()) return;
-      if (await playUrl(r.url, { onStart, stale })) return;
-      piperError = new Error(tStatic('errors.ttsUnavailable'));
+      if (r !== SERVER_TTS_TIMEOUT) {
+        pending = null;
+        if (await playUrl(r.url, { onStart, stale })) return;
+        piperError = new Error(tStatic('errors.ttsUnavailable'));
+      }
     } catch (e) {
+      pending = null;
       if (stale()) return;
       piperError = e instanceof Error ? e : new Error(tStatic('errors.ttsUnavailable'));
     }
@@ -490,6 +508,18 @@ async function speakStudyTextImpl({ line, speakLine, marked, locale, s, onStart 
   if (isCapacitorNative() && tryNativeTts(plainLine, locale, { onStart })) return;
 
   if (await tryWebSpeech(plainLine, locale, { onStart })) return;
+
+  // Голоса на устройстве нет — дожидаемся медленного сервера.
+  if (pending) {
+    try {
+      const r = await pending;
+      if (stale()) return;
+      if (await playUrl(r.url, { onStart, stale })) return;
+    } catch (e) {
+      if (stale()) return;
+      piperError = e instanceof Error ? e : null;
+    }
+  }
 
   throw piperError || new Error(tStatic('errors.ttsUnavailable'));
 }

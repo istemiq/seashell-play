@@ -37,6 +37,8 @@ import { READER_CATALOG } from '../data/readerCatalog.js';
 const MAX_SELECTION_LEN = 200;
 /** Больше этого — почти наверняка «сбежавшее» выделение (drag уехал к низу экрана). Гасим сразу. */
 const RUNAWAY_SELECTION_LEN = 1000;
+/** Сдвиг больше стольких условных страниц не от листания — «скачок», к которому можно вернуться. */
+const EPUB_JUMP_PAGES = 3;
 /** Листаем свайпом и громкостью: стрелки react-reader и их поля по 50px по бокам убираем. */
 const EPUB_READER_STYLES = {
   ...ReactReaderStyle,
@@ -174,7 +176,10 @@ export function ReaderPage() {
   const [lookupAdding, setLookupAdding] = useState(false);
   const [myBooks, setMyBooks] = useState([]);
   const [immersive, setImmersive] = useState(false);
-  const [canNavBack, setCanNavBack] = useState(false);
+  // Куда вернёт кнопка «назад» по книге: { cfi, page } или null.
+  const [navBackTo, setNavBackTo] = useState(null);
+  const [gotoOpen, setGotoOpen] = useState(false);
+  const [gotoPage, setGotoPage] = useState(1);
   const [translateLang, setTranslateLang] = useState(
     () => loadSettings().readerTranslateLang || '',
   );
@@ -188,6 +193,10 @@ export function ReaderPage() {
   const hideFileInput = ['tdesktop', 'macos'].includes(getWebApp()?.platform ?? '');
   const renditionRef = useRef(null);
   const navHistoryRef = useRef([]);
+  // Последняя позиция EPUB { cfi, page } — чтобы замечать скачки и возвращаться к ним.
+  const lastPosRef = useRef(null);
+  // Следующая смена позиции ожидаема (листание, переход, возврат) — это не скачок.
+  const expectJumpRef = useRef(false);
   const textAreaRef = useRef(null);
   const contentRef = useRef(null);
   const epubLocationsReady = useRef(false);
@@ -201,8 +210,10 @@ export function ReaderPage() {
     setError(null);
     setSnackbar(null);
     setPageInfo(null);
-    setCanNavBack(false);
+    setNavBackTo(null);
+    setGotoOpen(false);
     navHistoryRef.current = [];
+    lastPosRef.current = null;
     epubLocationsReady.current = false;
     renditionRef.current = null;
     pendingRestoreCfiRef.current = null;
@@ -393,15 +404,61 @@ export function ReaderPage() {
     ? `reader-pos:${book.name}:${book.data?.byteLength ?? book.text?.length ?? 0}`
     : null;
 
-  const handleEpubLocationChanged = (cfi) => {
-    setLocation(cfi);
-    if (posKey) localStorage.setItem(posKey, cfi);
+  /** Условная страница EPUB для CFI: { page, total } или null, пока locations не готовы. */
+  const epubPageOf = (cfi) => {
     const locs = renditionRef.current?.book?.locations;
     const total = typeof locs?.length === 'function' ? locs.length() : 0;
-    if (total) {
-      const idx = locs.locationFromCfi(cfi);
-      setPageInfo({ current: Math.min(total, Math.max(1, idx + 1)), total });
+    if (!total || typeof cfi !== 'string' || !cfi.startsWith('epubcfi(')) return null;
+    try {
+      return { page: Math.min(total, Math.max(1, locs.locationFromCfi(cfi) + 1)), total };
+    } catch {
+      return null;
     }
+  };
+
+  const pushNavHistory = (pos) => {
+    if (!pos?.cfi) return;
+    const stack = navHistoryRef.current;
+    if (stack[stack.length - 1]?.cfi === pos.cfi) return;
+    stack.push(pos);
+    setNavBackTo(pos);
+  };
+
+  const handleEpubLocationChanged = (loc) => {
+    setLocation(loc);
+    // Оглавление присылает href главы, а не CFI: настоящий CFI придёт следом.
+    if (typeof loc !== 'string' || !loc.startsWith('epubcfi(')) return;
+    if (posKey) localStorage.setItem(posKey, loc);
+    const info = epubPageOf(loc);
+    if (info) setPageInfo({ current: info.page, total: info.total });
+    const page = info?.page ?? null;
+    const prev = lastPosRef.current;
+    // Скачок не от листания (оглавление, сноска, сбой выделения) — запоминаем, откуда прыгнули.
+    if (!expectJumpRef.current && prev?.page != null && page != null && Math.abs(page - prev.page) > EPUB_JUMP_PAGES) {
+      pushNavHistory(prev);
+    }
+    expectJumpRef.current = false;
+    lastPosRef.current = { cfi: loc, page };
+  };
+
+  /** Переход на условную страницу из строки прогресса. */
+  const goToPage = (n) => {
+    if (book?.kind === 'text') {
+      const el = contentRef.current;
+      if (!el) return false;
+      el.scrollTop = (Math.max(1, n) - 1) * el.clientHeight;
+      return true;
+    }
+    const r = renditionRef.current;
+    const locs = r?.book?.locations;
+    const total = typeof locs?.length === 'function' ? locs.length() : 0;
+    if (!total) return false;
+    const cfi = locs.cfiFromLocation(Math.min(total, Math.max(1, n)) - 1);
+    if (!cfi) return false;
+    pushNavHistory(lastPosRef.current);
+    expectJumpRef.current = true;
+    r.display(cfi);
+    return true;
   };
 
   /** Условная страница в text-режиме = высота видимой области. */
@@ -510,6 +567,7 @@ export function ReaderPage() {
   const flipEpubPage = (dir) => {
     const r = renditionRef.current;
     if (!r) return;
+    expectJumpRef.current = true;
     if (dir === 'up' || dir === 'prev') r.prev();
     else r.next();
   };
@@ -744,12 +802,15 @@ export function ReaderPage() {
 
   // Возврат со сноски/внутренней ссылки на место чтения
   const handleNavBack = useCallback(() => {
-    const cfi = navHistoryRef.current.pop();
-    if (!cfi) return;
-    if (!navHistoryRef.current.length) setCanNavBack(false);
+    const stack = navHistoryRef.current;
+    const pos = stack.pop();
+    if (!pos) return;
+    setNavBackTo(stack[stack.length - 1] ?? null);
     setLookup(null);
-    setLocation(cfi);
-    if (posKey) localStorage.setItem(posKey, cfi);
+    expectJumpRef.current = true;
+    if (posKey) localStorage.setItem(posKey, pos.cfi);
+    // display() напрямую: location-проп мог уже совпадать с этим CFI, и смена не сработала бы.
+    renditionRef.current?.display(pos.cfi);
   }, [posKey]);
 
   const handleBack = useCallback(() => {
@@ -838,7 +899,7 @@ export function ReaderPage() {
       {book ? (
         <>
           <div className={`ss-reader${immersive ? ' ss-reader--immersive' : ''}`}>
-            {canNavBack ? (
+            {navBackTo ? (
               <button
                 type="button"
                 className="ss-reader__navback"
@@ -846,7 +907,7 @@ export function ReaderPage() {
                 aria-label={t('reader.navBack')}
                 title={t('reader.navBack')}
               >
-                ‹ {t('reader.navBack')}
+                ‹ {navBackTo.page ? t('reader.navBackTo', { page: navBackTo.page }) : t('reader.navBack')}
               </button>
             ) : null}
             {langMenuOpen && !immersive ? (
@@ -922,7 +983,9 @@ export function ReaderPage() {
                           const total = eb.locations.length();
                           const cfi = r.currentLocation?.()?.start?.cfi;
                           const idx = cfi ? eb.locations.locationFromCfi(cfi) : 0;
-                          setPageInfo({ current: Math.min(total, Math.max(1, idx + 1)), total });
+                          const page = Math.min(total, Math.max(1, idx + 1));
+                          setPageInfo({ current: page, total });
+                          if (cfi) lastPosRef.current = { cfi, page };
                         })
                         .catch(() => {});
                     }
@@ -966,10 +1029,7 @@ export function ReaderPage() {
                           const href = a.getAttribute?.('href') || '';
                           if (href && !/^(https?|mailto|javascript):/i.test(href)) {
                             const cfi = renditionRef.current?.currentLocation?.()?.start?.cfi;
-                            if (cfi) {
-                              navHistoryRef.current.push(cfi);
-                              setCanNavBack(true);
-                            }
+                            if (cfi) pushNavHistory({ cfi, page: epubPageOf(cfi)?.page ?? null });
                           }
                           return;
                         }
@@ -1009,12 +1069,59 @@ export function ReaderPage() {
                         style={{ width: `${(pageInfo.current / pageInfo.total) * 100}%` }}
                       />
                     </div>
-                    <span className="ss-reader-progress__label">
+                    <button
+                      type="button"
+                      className="ss-reader-progress__label"
+                      onClick={() => {
+                        setGotoPage(pageInfo.current);
+                        setGotoOpen((v) => !v);
+                      }}
+                      title={t('reader.goto')}
+                    >
                       {t('reader.pageProgress', {
                         current: pageInfo.current,
                         total: pageInfo.total,
                       })}
-                    </span>
+                    </button>
+                  </div>
+                ) : null}
+                {/* Ползунок, а не поле ввода: клавиатура сжала бы читалку, и epub пересчитал бы страницы. */}
+                {pageInfo && gotoOpen && !barActive ? (
+                  <div className="ss-reader-goto">
+                    <button
+                      type="button"
+                      className="ss-reader-goto__step"
+                      onClick={() => setGotoPage((p) => Math.max(1, p - 1))}
+                    >
+                      −
+                    </button>
+                    <input
+                      className="ss-reader-goto__range"
+                      type="range"
+                      min={1}
+                      max={pageInfo.total}
+                      value={gotoPage}
+                      onChange={(e) => setGotoPage(Number(e.target.value))}
+                      aria-label={t('reader.goto')}
+                    />
+                    <button
+                      type="button"
+                      className="ss-reader-goto__step"
+                      onClick={() => setGotoPage((p) => Math.min(pageInfo.total, p + 1))}
+                    >
+                      +
+                    </button>
+                    <Button
+                      size="s"
+                      onClick={() => {
+                        if (goToPage(gotoPage)) setGotoOpen(false);
+                      }}
+                    >
+                      {t('reader.gotoTarget', {
+                        page: gotoPage,
+                        percent: Math.round((gotoPage / pageInfo.total) * 100),
+                      })}
+                    </Button>
                   </div>
                 ) : null}
                 {barActive ? (
@@ -1046,7 +1153,7 @@ export function ReaderPage() {
                       </Footnote>
                     ) : null}
                   </>
-                ) : immersive ? null : (
+                ) : immersive || gotoOpen ? null : (
                   <Footnote>{t('reader.selectText')}</Footnote>
                 )}
               </div>
