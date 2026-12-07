@@ -43,7 +43,22 @@ const EPUB_JUMP_PAGES = 3;
 const EPUB_READER_STYLES = {
   ...ReactReaderStyle,
   arrow: { ...ReactReaderStyle.arrow, display: 'none' },
-  reader: { ...ReactReaderStyle.reader, top: 44, left: 10, right: 10, bottom: 8 },
+  reader: { ...ReactReaderStyle.reader, top: 44, left: 0, right: 0, bottom: 8 },
+};
+/** gap — промежуток между колонками epub.js: половина уходит в поле слева и справа (по 16px). */
+const EPUB_OPTIONS = { gap: 32 };
+/** Как в Литрес: абзацы по ширине с переносами. */
+const EPUB_THEME = { p: { 'text-align': 'justify', '-webkit-hyphens': 'auto', hyphens: 'auto' } };
+const JUMP_LOG_KEY = 'reader-jump-log';
+
+const logReaderJump = (entry) => {
+  try {
+    const log = JSON.parse(localStorage.getItem(JUMP_LOG_KEY) || '[]');
+    log.push({ at: new Date().toISOString(), w: window.innerWidth, h: window.innerHeight, ...entry });
+    localStorage.setItem(JUMP_LOG_KEY, JSON.stringify(log.slice(-20)));
+  } catch {
+    /* ignore */
+  }
 };
 /** Маркер «последняя открытая книга» для ярлыка «Читалка» (seashell://reader → ?open=last). */
 const LAST_BOOK_KEY = 'reader-last-book';
@@ -185,6 +200,8 @@ export function ReaderPage() {
   );
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [pageInfo, setPageInfo] = useState(null);
+  // Сколько экранов осталось до конца главы (точно, в отличие от условных страниц).
+  const [chapterLeft, setChapterLeft] = useState(null);
   const [volumePagingOn, setVolumePagingOn] = useState(
     () => loadSettings().readerVolumePaging !== false,
   );
@@ -197,6 +214,8 @@ export function ReaderPage() {
   const lastPosRef = useRef(null);
   // Следующая смена позиции ожидаема (листание, переход, возврат) — это не скачок.
   const expectJumpRef = useRef(false);
+  // До какого момента прокрутку epub, начатую не самой читалкой, откатываем (палец на экране).
+  const scrollGuardUntilRef = useRef(0);
   const textAreaRef = useRef(null);
   const contentRef = useRef(null);
   const epubLocationsReady = useRef(false);
@@ -210,6 +229,7 @@ export function ReaderPage() {
     setError(null);
     setSnackbar(null);
     setPageInfo(null);
+    setChapterLeft(null);
     setNavBackTo(null);
     setGotoOpen(false);
     navHistoryRef.current = [];
@@ -424,10 +444,14 @@ export function ReaderPage() {
     setNavBackTo(pos);
   };
 
+  // location-проп ReactReader не обновляем на каждое листание: если два события придут
+  // до перерисовки, ReactReader увидит в пропе старый CFI и откроет его — скачок назад.
   const handleEpubLocationChanged = (loc) => {
-    setLocation(loc);
-    // Оглавление присылает href главы, а не CFI: настоящий CFI придёт следом.
-    if (typeof loc !== 'string' || !loc.startsWith('epubcfi(')) return;
+    // Оглавление присылает href главы, а не CFI: открываем главу, настоящий CFI придёт следом.
+    if (typeof loc !== 'string' || !loc.startsWith('epubcfi(')) {
+      if (loc) renditionRef.current?.display(String(loc));
+      return;
+    }
     if (posKey) localStorage.setItem(posKey, loc);
     const info = epubPageOf(loc);
     if (info) setPageInfo({ current: info.page, total: info.total });
@@ -436,6 +460,7 @@ export function ReaderPage() {
     // Скачок не от листания (оглавление, сноска, сбой выделения) — запоминаем, откуда прыгнули.
     if (!expectJumpRef.current && prev?.page != null && page != null && Math.abs(page - prev.page) > EPUB_JUMP_PAGES) {
       pushNavHistory(prev);
+      logReaderJump({ from: prev.page, to: page });
     }
     expectJumpRef.current = false;
     lastPosRef.current = { cfi: loc, page };
@@ -552,6 +577,44 @@ export function ReaderPage() {
     }
   };
 
+  const hasEpubSelection = () => {
+    try {
+      return (renditionRef.current?.getContents?.() || []).some((c) => {
+        const sel = c?.window?.getSelection?.();
+        return sel && !sel.isCollapsed;
+      });
+    } catch {
+      return false;
+    }
+  };
+
+  /**
+   * epub.js листает, прокручивая контейнер с колонками, и свои прокрутки помечает флагом ignore.
+   * Прокрутку без флага делает сам WebView (тянет выделение к краю экрана) — пока палец на экране
+   * или есть выделение, откатываем её, иначе читалку уносит на несколько страниц.
+   */
+  const guardEpubScroll = (r) => {
+    Promise.resolve(r.started)
+      .then(() => {
+        const m = r.manager;
+        const scroller = m?.container;
+        const orig = m?._onScroll;
+        if (!scroller || m.settings?.fullsize || typeof orig !== 'function') return;
+        scroller.removeEventListener('scroll', orig);
+        m._onScroll = () => {
+          const guarded = Date.now() < scrollGuardUntilRef.current || hasEpubSelection();
+          if (!m.ignore && m.isPaginated && guarded && m.scrollLeft != null && scroller.scrollLeft !== m.scrollLeft) {
+            m.ignore = true;
+            scroller.scrollLeft = m.scrollLeft;
+            return;
+          }
+          orig();
+        };
+        scroller.addEventListener('scroll', m._onScroll);
+      })
+      .catch(() => {});
+  };
+
   const clearNativeSelection = () => {
     try {
       window.getSelection()?.removeAllRanges();
@@ -568,6 +631,7 @@ export function ReaderPage() {
     const r = renditionRef.current;
     if (!r) return;
     expectJumpRef.current = true;
+    scrollGuardUntilRef.current = 0;
     if (dir === 'up' || dir === 'prev') r.prev();
     else r.next();
   };
@@ -961,10 +1025,17 @@ export function ReaderPage() {
                 <ReactReader
                   url={book.data}
                   readerStyles={EPUB_READER_STYLES}
+                  epubOptions={EPUB_OPTIONS}
                   location={location}
                   locationChanged={handleEpubLocationChanged}
                   getRendition={(r) => {
                     renditionRef.current = r;
+                    r.themes?.default?.(EPUB_THEME);
+                    guardEpubScroll(r);
+                    r.on?.('relocated', (l) => {
+                      const d = l?.start?.displayed;
+                      setChapterLeft(d?.total ? Math.max(0, d.total - d.page) : null);
+                    });
                     // Условные страницы epub (~1024 символа) — как «locations» в читалках.
                     const eb = r?.book;
                     if (eb?.locations && !epubLocationsReady.current) {
@@ -1003,12 +1074,14 @@ export function ReaderPage() {
                           swipeX = ev.touches[0].clientX;
                           swipeY = ev.touches[0].clientY;
                           swipeT = Date.now();
+                          scrollGuardUntilRef.current = Infinity;
                         },
                         { passive: true },
                       );
                       doc?.addEventListener(
                         'touchend',
                         (ev) => {
+                          scrollGuardUntilRef.current = Date.now() + 400;
                           const sel = doc.getSelection?.();
                           if (sel && !sel.isCollapsed) return; // выделение — не листаем
                           const t = ev.changedTouches?.[0];
@@ -1061,30 +1134,6 @@ export function ReaderPage() {
 
             <div className="ss-reader-bar">
               <div className="ss-reader-bar__in">
-                {pageInfo ? (
-                  <div className="ss-reader-progress">
-                    <div className="ss-reader-progress__track">
-                      <div
-                        className="ss-reader-progress__fill"
-                        style={{ width: `${(pageInfo.current / pageInfo.total) * 100}%` }}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      className="ss-reader-progress__label"
-                      onClick={() => {
-                        setGotoPage(pageInfo.current);
-                        setGotoOpen((v) => !v);
-                      }}
-                      title={t('reader.goto')}
-                    >
-                      {t('reader.pageProgress', {
-                        current: pageInfo.current,
-                        total: pageInfo.total,
-                      })}
-                    </button>
-                  </div>
-                ) : null}
                 {/* Ползунок, а не поле ввода: клавиатура сжала бы читалку, и epub пересчитал бы страницы. */}
                 {pageInfo && gotoOpen && !barActive ? (
                   <div className="ss-reader-goto">
@@ -1124,8 +1173,9 @@ export function ReaderPage() {
                     </Button>
                   </div>
                 ) : null}
+                {/* Строка выделения и ползунок всплывают над текстом: высота панели не меняется. */}
                 {barActive ? (
-                  <>
+                  <div className="ss-reader-bar__float">
                     <div className="ss-reader-bar__row">
                       <PracticeDictionaryAddBar
                         selectedWord={selectedText}
@@ -1152,10 +1202,27 @@ export function ReaderPage() {
                         {t('reader.selectionTooLong', { max: MAX_SELECTION_LEN })}
                       </Footnote>
                     ) : null}
-                  </>
-                ) : immersive || gotoOpen ? null : (
-                  <Footnote>{t('reader.selectText')}</Footnote>
-                )}
+                  </div>
+                ) : null}
+                <div className="ss-reader-status">
+                  <span className="ss-reader-status__hint">
+                    {immersive || barActive || gotoOpen ? null : t('reader.selectText')}
+                  </span>
+                  {pageInfo ? (
+                    <button
+                      type="button"
+                      className="ss-reader-progress__label"
+                      onClick={() => {
+                        setGotoPage(pageInfo.current);
+                        setGotoOpen((v) => !v);
+                      }}
+                      title={t('reader.goto')}
+                    >
+                      {Math.round((pageInfo.current / pageInfo.total) * 100)}%
+                      {chapterLeft ? ` · ${t('reader.chapterLeft', { count: chapterLeft })}` : ''}
+                    </button>
+                  ) : null}
+                </div>
               </div>
             </div>
           </div>

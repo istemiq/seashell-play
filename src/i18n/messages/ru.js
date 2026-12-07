@@ -1086,6 +1086,7 @@ export default {
   'reader.addedToDict': 'В словаре',
   'reader.fullscreen': 'Полный экран',
   'reader.pageProgress': 'Стр. {current} из {total}',
+  'reader.chapterLeft': 'ещё {count} стр. в главе',
   'reader.pagePrev': 'Предыдущая страница',
   'reader.pageNext': 'Следующая страница',
   'reader.volumePaging': 'Листать кнопками громкости',

@@ -1795,18 +1795,53 @@ html[dir='rtl'] .seashell-crt .seashell-card-lang-shell__head .ss-modal-dismiss 
 
 .seashell-crt .ss-reader-bar {
   flex: none;
-  padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  position: relative;
+  padding: 4px 16px calc(6px + env(safe-area-inset-bottom, 0px));
   background: var(--crt-bg-elev);
   border-top: 1px solid var(--crt-border);
-  box-shadow: 0 -8px 24px var(--crt-shell-shadow);
 }
 
-/* Высота панели постоянна: если она меняется при выделении слова, epub пересчитывает страницы и «прыгает». */
+/* Высота панели постоянна: если она меняется при выделении слова, epub пересчитывает страницы и «прыгает».
+   Поэтому в потоке только одна строка статуса, а строка выделения и ползунок всплывают над текстом. */
 .seashell-crt .ss-reader-bar__in {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-height: 74px;
+  min-height: 24px;
+}
+
+.seashell-crt .ss-reader-bar__float,
+.seashell-crt .ss-reader-goto {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  padding: 8px 10px;
+  border: 1px solid var(--crt-border);
+  border-radius: 12px;
+  background: var(--ss-popup-bg, var(--crt-bg-elev));
+  box-shadow: 0 8px 24px var(--crt-shell-shadow);
+}
+
+.seashell-crt .ss-reader-bar__float .ss-practice-dict-add {
+  margin-top: 0;
+}
+
+.seashell-crt .ss-reader-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  font-size: 12px;
+  color: var(--crt-text-secondary);
+}
+
+.seashell-crt .ss-reader-status__hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .seashell-crt .ss-reader-bar__row {
@@ -1819,30 +1854,9 @@ html[dir='rtl'] .seashell-crt .seashell-card-lang-shell__head .ss-modal-dismiss 
   flex: 1;
 }
 
-.seashell-crt .ss-reader-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.seashell-crt .ss-reader-progress__track {
-  flex: 1;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--ss-color-bg-secondary, rgba(255, 255, 255, 0.12));
-  overflow: hidden;
-}
-
-.seashell-crt .ss-reader-progress__fill {
-  height: 100%;
-  border-radius: 2px;
-  background: var(--crt-accent, #7db8ff);
-  transition: width 0.2s ease;
-}
-
 .seashell-crt .ss-reader-progress__label {
   flex: none;
-  padding: 6px 0 6px 6px;
+  padding: 4px 0 4px 6px;
   border: 0;
   background: none;
   font: inherit;
@@ -1858,6 +1872,7 @@ html[dir='rtl'] .seashell-crt .seashell-card-lang-shell__head .ss-modal-dismiss 
 /* Переход на страницу / процент */
 .seashell-crt .ss-reader-goto {
   display: flex;
+  box-sizing: border-box;
   align-items: center;
   gap: 8px;
 }
@@ -2192,19 +2207,6 @@ html[dir='rtl'] .seashell-crt .seashell-card-lang-shell__head .ss-modal-dismiss 
 .seashell-crt .ss-reader--immersive .ss-reader-bar__in {
   min-height: 0;
   padding-bottom: 6px;
-}
-
-/* В полноэкранном режиме панель тонкая, а строка выделения всплывает поверх текста. */
-.seashell-crt .ss-reader--immersive .ss-reader-bar {
-  position: relative;
-}
-
-.seashell-crt .ss-reader--immersive .ss-reader-bar__row,
-.seashell-crt .ss-reader--immersive .ss-reader-goto {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: calc(100% + 8px);
 }
 
 /* Мягкая золотая вспышка всего экрана при точном совпадении надиктованного */

@@ -1226,6 +1226,7 @@ export default {
   'reader.addedToDict': 'In dictionary',
   'reader.fullscreen': 'Fullscreen',
   'reader.pageProgress': 'Page {current} of {total}',
+  'reader.chapterLeft': '{count} p. left in chapter',
   'reader.pagePrev': 'Previous page',
   'reader.pageNext': 'Next page',
   'reader.volumePaging': 'Turn pages with volume keys',
