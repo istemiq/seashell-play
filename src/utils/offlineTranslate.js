@@ -12,8 +12,10 @@ const ML_KIT_LANGS = new Set([
 ]);
 
 let pluginPromise = null;
+// Прокси плагина Capacitor отвечает на любое свойство, в том числе `then`:
+// если вернуть его из промиса напрямую, await зависает навсегда — заворачиваем в объект.
 const plugin = () => {
-  pluginPromise ??= import('@capacitor-mlkit/translation').then((m) => m.Translation);
+  pluginPromise ??= import('@capacitor-mlkit/translation').then((m) => ({ T: m.Translation }));
   return pluginPromise;
 };
 
@@ -26,7 +28,7 @@ const requested = new Set();
 export async function ensureOfflineTranslateModels(src, dst) {
   if (!supported(src, dst)) return;
   try {
-    const T = await plugin();
+    const { T } = await plugin();
     const { languages = [] } = await T.getDownloadedModels();
     for (const language of [src, dst]) {
       if (languages.includes(language) || requested.has(language)) continue;
@@ -42,7 +44,7 @@ export async function ensureOfflineTranslateModels(src, dst) {
 export async function translateOffline(text, { src, dst } = {}) {
   if (!supported(src, dst)) return null;
   try {
-    const T = await plugin();
+    const { T } = await plugin();
     const { languages = [] } = await T.getDownloadedModels();
     if (!languages.includes(src) || !languages.includes(dst)) return null;
     const { text: out } = await T.translate({ text, sourceLanguage: src, targetLanguage: dst });

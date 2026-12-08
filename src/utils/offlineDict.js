@@ -129,3 +129,14 @@ export async function lookupOfflineDict(word, { src, dst } = {}) {
   }
   return null;
 }
+
+/** Фраза без машинного перевода — пословный перевод по словарю: «into → в · obstacle → препятствие». */
+export async function glossPhraseOffline(phrase, langs) {
+  const words = String(phrase).split(/\s+/).filter(Boolean).slice(0, 8);
+  const parts = [];
+  for (const word of words) {
+    const hit = await lookupOfflineDict(word, langs);
+    if (hit) parts.push(`${word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')} → ${hit.translations[0]}`);
+  }
+  return parts.length ? parts.join(' · ') : null;
+}

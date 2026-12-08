@@ -26,7 +26,7 @@ import { UI_LOCALES } from '../i18n/config.js';
 import { setCustomBackHandler } from '../utils/backNavigation.js';
 import { useNavigateHome } from '../utils/useNavigateBackOrHome.js';
 import { listBooks, getBook, saveBook, deleteBook } from '../utils/bookStorage.js';
-import { ensureOfflineDict, guessWordLang, lookupOfflineDict } from '../utils/offlineDict.js';
+import { ensureOfflineDict, glossPhraseOffline, guessWordLang, lookupOfflineDict } from '../utils/offlineDict.js';
 import { ensureOfflineTranslateModels, translateOffline } from '../utils/offlineTranslate.js';
 import { setVolumePagingEnabled, onVolumePagingKey } from '../utils/volumePaging.js';
 import { isAndroidNative } from '../platform/runtime.js';
@@ -704,7 +704,9 @@ export function ReaderPage() {
       const hit = /\s/.test(w) ? null : await lookupOfflineDict(w, offLangs);
       if (hit) return { word: hit.word, translations: hit.translations, translationsSource: 'dict' };
       const mt = await translateOffline(w, offLangs);
-      return mt ? { translations: [mt], translationsSource: 'mlkit' } : null;
+      if (mt) return { translations: [mt], translationsSource: 'mlkit' };
+      const gloss = /\s/.test(w) ? await glossPhraseOffline(w, offLangs) : null;
+      return gloss ? { translations: [gloss], translationsSource: 'dict' } : null;
     };
     const offlineResult = () =>
       offline()
@@ -726,7 +728,8 @@ export function ReaderPage() {
           const tr = await translateClientSide(w, langs);
           if (tr?.length) data = { ...data, translations: tr, translationsSource: 'google' };
         }
-        if (!data?.translations?.length && !data?.entries?.length) {
+        // Толкование из Викисловаря часто английское — перевод из словаря нужен и при нём.
+        if (!data?.translations?.length) {
           const off = await offline().catch(() => null);
           if (off) data = { ...data, ...off };
         }

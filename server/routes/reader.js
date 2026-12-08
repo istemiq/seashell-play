@@ -420,7 +420,9 @@ export function registerReaderRoutes(app) {
     let primarySource = null;
 
     // 1) Локальный двуязычный словарь (en-ru и др.) — точный для словарных слов.
-    const dict = src && !isPhrase ? loadBilingualDict(src, dst) : null;
+    // У своих книг язык не передаётся: латиница почти всегда английский.
+    const dictSrc = src || (/^[\p{Script=Latin}'’-]+$/u.test(word) ? 'en' : '');
+    const dict = dictSrc && dictSrc !== dst && !isPhrase ? loadBilingualDict(dictSrc, dst) : null;
     if (dict) {
       const hitDict = dictLookup(dict, payload.word) ||
         (payload.lemma ? dictLookup(dict, payload.lemma) : null);
