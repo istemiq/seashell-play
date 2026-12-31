@@ -9,8 +9,16 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import express from 'express';
 import { makeRateLimiter } from '../routeHelpers.js';
-import { listUserBooks, getUserBookFile, deleteUserBook } from '../userBooks.js';
+import {
+  listUserBooks,
+  getUserBookFile,
+  deleteUserBook,
+  saveUserBook,
+  bookExtOk,
+  MAX_BOOK_BYTES as MAX_USER_BOOK_BYTES,
+} from '../userBooks.js';
 
 const CACHE_DIR = path.join(os.tmpdir(), 'seashell-book-cache');
 const MAX_BOOK_BYTES = 64 * 1024 * 1024;
@@ -494,6 +502,43 @@ export function registerReaderRoutes(app) {
 
   app.get('/api/reader/my-books', myBooksLimit, (req, res) => {
     res.json({ books: listUserBooks(req.vkUserId) });
+  });
+
+  /**
+   * POST /api/reader/my-books — загрузка книги из приложения (кнопка «Загрузить файл»).
+   * Body: raw bytes (application/octet-stream), имя — в X-Book-Name (URI-encoded).
+   * Тот же стор, куда пишет бот, — книга видна во всех клиентах аккаунта.
+   */
+  const rawBookBody = express.raw({ type: 'application/octet-stream', limit: MAX_USER_BOOK_BYTES });
+  app.post('/api/reader/my-books', myBooksLimit, rawBookBody, (req, res) => {
+    let name = '';
+    try {
+      name = decodeURIComponent(
+        String(req.headers['x-book-name'] ?? req.query.name ?? ''),
+      )
+        .trim()
+        .slice(0, 200);
+    } catch {
+      name = '';
+    }
+    if (!name || !bookExtOk(name)) {
+      return res.status(400).json({ error: 'Unsupported book format' });
+    }
+    try {
+      const { entry, duplicate } = saveUserBook(req.vkUserId, { name, buffer: req.body });
+      return res.status(duplicate ? 200 : 201).json({ book: entry, duplicate });
+    } catch (e) {
+      if (e?.message === 'book_too_large') {
+        return res.status(413).json({ error: 'Book is too large' });
+      }
+      if (e?.message === 'book_limit') {
+        return res.status(429).json({ error: 'Book limit reached' });
+      }
+      if (e?.message === 'empty_book') {
+        return res.status(400).json({ error: 'Empty file' });
+      }
+      throw e;
+    }
   });
 
   app.get('/api/reader/my-books/:id', myBooksLimit, (req, res) => {

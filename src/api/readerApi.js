@@ -144,3 +144,27 @@ export async function deleteMyBook(id) {
   });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
 }
+
+/**
+ * Загрузка книги на сервер из приложения (та же библиотека, куда пишет бот).
+ * @param {string} name имя файла (расширение определяет формат)
+ * @param {ArrayBuffer} buffer сырые байты файла
+ * @returns {Promise<{book?: object, duplicate?: boolean}>}
+ */
+export async function uploadMyBook(name, buffer) {
+  const r = await fetch(apiUrl('/reader/my-books'), {
+    method: 'POST',
+    headers: {
+      ...(await buildAuthHeaders()),
+      'Content-Type': 'application/octet-stream',
+      'X-Book-Name': encodeURIComponent(String(name ?? 'book').slice(0, 200)),
+    },
+    body: buffer,
+  });
+  if (!r.ok) {
+    const e = new Error(`HTTP ${r.status}`);
+    e.status = r.status;
+    throw e;
+  }
+  return r.json();
+}

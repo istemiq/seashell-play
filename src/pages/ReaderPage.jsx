@@ -19,7 +19,7 @@ import {
 } from '../components/Ui.jsx';
 import { useI18n } from '../i18n/I18nContext.jsx';
 import * as dictionaryApi from '../api/dictionaryApi.js';
-import { fetchCatalogBook, defineWord, listMyBooks, fetchMyBook, deleteMyBook, translateClientSide } from '../api/readerApi.js';
+import { fetchCatalogBook, defineWord, listMyBooks, fetchMyBook, deleteMyBook, uploadMyBook, translateClientSide } from '../api/readerApi.js';
 import { resolveContentLocaleForApi } from '../utils/contentLocale.js';
 import { loadSettings, updateSettings } from '../utils/settings.js';
 import { UI_LOCALES } from '../i18n/config.js';
@@ -316,13 +316,22 @@ export function ReaderPage() {
     const remote = listMyBooks()
       .then((rows) => rows.map((b) => ({ ...b, source: 'server', kind: fileExtension(b.name) })))
       .catch(() => []);
-    Promise.all([local, remote]).then(([l, r]) => setMyBooks([...l, ...r]));
+    // Локальная копия скрывается, когда та же книга есть на сервере (dedup по имени).
+    Promise.all([local, remote]).then(([l, r]) => {
+      const remoteNames = new Set(r.map((b) => b.name));
+      setMyBooks([...l.filter((b) => !remoteNames.has(b.name)), ...r]);
+    });
   }, []);
 
   useEffect(refreshMyBooks, [refreshMyBooks]);
 
-  const persistBook = (b) =>
-    saveBook({ name: b.name, kind: b.kind, data: b.data, text: b.text })
+  const persistBook = (b, raw) => {
+    if (raw) {
+      uploadMyBook(b.name, raw)
+        .then(() => refreshMyBooks())
+        .catch(() => {});
+    }
+    return saveBook({ name: b.name, kind: b.kind, data: b.data, text: b.text })
       .then((id) => {
         if (id) {
           refreshMyBooks();
@@ -331,6 +340,7 @@ export function ReaderPage() {
         return id;
       })
       .catch(() => null);
+  };
 
   const handleUploadBook = async (e) => {
     const file = e.target.files?.[0];
@@ -340,13 +350,14 @@ export function ReaderPage() {
     setLoading(true);
     resetReaderState();
     try {
-      const b = buildBookFromRaw(file.name, await file.arrayBuffer());
+      const raw = await file.arrayBuffer();
+      const b = buildBookFromRaw(file.name, raw);
       if (!b) {
         setError(t('reader.fileFormat'));
         return;
       }
       setBook(b);
-      persistBook(b);
+      persistBook(b, raw);
     } catch {
       setError(t('reader.uploadError'));
     } finally {
