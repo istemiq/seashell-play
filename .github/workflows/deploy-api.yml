@@ -1,0 +1,46 @@
+name: Deploy API to VPS
+
+# Ручной запуск: Actions → Deploy API to VPS → Run workflow.
+# Требуется секрет VPS_SSH_PASSWORD (root@193.41.4.206) в Settings → Secrets.
+# Зачем: с машин разработчика VPS недоступен (AmneziaVPN режет Aeza IP),
+# а с раннеров GitHub SSH до сервера проходит нормально.
+on:
+  workflow_dispatch:
+
+env:
+  VPS: root@193.41.4.206
+  REMOTE_DIR: /root/seashell-server-new
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pack server/
+        run: tar -czf deploy.tar.gz --exclude=node_modules --exclude='*.log' -C server .
+
+      - name: Upload
+        run: |
+          sshpass -p "$VPS_SSH_PASSWORD" scp -o StrictHostKeyChecking=accept-new \
+            deploy.tar.gz "$VPS:$REMOTE_DIR/deploy.tar.gz"
+        env:
+          VPS_SSH_PASSWORD: ${{ secrets.VPS_SSH_PASSWORD }}
+
+      - name: Install + restart
+        run: |
+          sshpass -p "$VPS_SSH_PASSWORD" ssh -o StrictHostKeyChecking=accept-new "$VPS" \
+            "cd $REMOTE_DIR && tar -xzf deploy.tar.gz && rm -f deploy.tar.gz \
+             && npm install --omit=dev \
+             && (pm2 restart seashell-api 2>/dev/null || pm2 start index.js --name seashell-api) \
+             && pm2 save && node scripts/install-usage-stats-cron.mjs --hour 9"
+        env:
+          VPS_SSH_PASSWORD: ${{ secrets.VPS_SSH_PASSWORD }}
+
+      - name: Health check
+        run: |
+          sleep 3
+          sshpass -p "$VPS_SSH_PASSWORD" ssh -o StrictHostKeyChecking=accept-new "$VPS" \
+            "curl -sf http://127.0.0.1:3001/api/health"
+        env:
+          VPS_SSH_PASSWORD: ${{ secrets.VPS_SSH_PASSWORD }}
