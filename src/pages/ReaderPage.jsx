@@ -46,6 +46,12 @@ const EPUB_READER_STYLES = {
   // Встроенная шапка react-reader (≡ оглавление + дубль названия книги) —
   // съедает целый ряд под нашим PanelHeader; оглавление заменяет ползунок страниц.
   titleArea: { ...ReactReaderStyle.titleArea, display: 'none' },
+  // Встроенная кнопка-гамбургер рисуется поверх текста в левом верхнем углу —
+  // два серых штриха, дублирующих наше ≡ в шапке. Своя кнопка уже есть.
+  tocButton: { ...ReactReaderStyle.tocButton, display: 'none' },
+  tocButtonExpanded: { ...ReactReaderStyle.tocButtonExpanded, display: 'none' },
+  toc: { ...ReactReaderStyle.toc, display: 'none' },
+  tocArea: { ...ReactReaderStyle.tocArea, display: 'none' },
   reader: { ...ReactReaderStyle.reader, top: 0, left: 0, right: 0, bottom: 0 },
 };
 /** gap — промежуток между колонками epub.js: половина уходит в поле слева и справа (по 16px). */
@@ -1252,26 +1258,6 @@ export function ReaderPage() {
                     }
                     r.hooks?.content?.register?.((contents) => {
                       const doc = contents.document;
-                      // Бегущие колонтитулы книги (position:fixed) epub.js рисует на
-                      // каждой странице — «дублирующиеся черточки» вверху текста;
-                      // фон-картинка body/html тайлится по колонкам тем же способом.
-                      try {
-                        const win = contents.window;
-                        if (win && doc) {
-                          for (const root of [doc.documentElement, doc.body]) {
-                            if (root && win.getComputedStyle(root).backgroundImage !== 'none') {
-                              root.style.backgroundImage = 'none';
-                            }
-                          }
-                          for (const el of doc.querySelectorAll('body *')) {
-                            if (win.getComputedStyle(el).position === 'fixed') {
-                              el.style.position = 'static';
-                            }
-                          }
-                        }
-                      } catch {
-                        /* ignore */
-                      }
                       // Свайп листает страницу: обработчик react-reader висит на внешнем
                       // div и не видит жесты внутри iframe — вешаем свой на epub-документ.
                       let swipeX = 0;
