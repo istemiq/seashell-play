@@ -50,8 +50,12 @@ const EPUB_READER_STYLES = {
 };
 /** gap — промежуток между колонками epub.js: половина уходит в поле слева и справа (по 16px). */
 const EPUB_OPTIONS = { gap: 32 };
-/** Как в Литрес: абзацы по ширине с переносами. */
-const EPUB_THEME = { p: { 'text-align': 'justify', '-webkit-hyphens': 'auto', hyphens: 'auto' } };
+/** Как в Литрес: абзацы по ширине с переносами; вертикальные поля body книги обнуляем —
+    её margin:5% давал постоянный зазор сверху/снизу каждой страницы. */
+const EPUB_THEME = {
+  p: { 'text-align': 'justify', '-webkit-hyphens': 'auto', hyphens: 'auto' },
+  body: { 'margin-top': '0', 'margin-bottom': '0', 'padding-top': '0', 'padding-bottom': '0' },
+};
 const JUMP_LOG_KEY = 'reader-jump-log';
 
 const logReaderJump = (entry) => {

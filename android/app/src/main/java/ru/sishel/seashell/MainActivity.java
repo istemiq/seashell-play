@@ -2,6 +2,7 @@ package ru.sishel.seashell;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.webkit.PermissionRequest;
@@ -9,6 +10,7 @@ import android.webkit.PermissionRequest;
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
 
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
@@ -22,7 +24,12 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(VolumePagingPlugin.class);
+        // Edge-to-edge: WebView под навбар — текст читалки доходит до кромки
+        // (отступы контента — env(safe-area-inset-*) в CSS). Статус-бар остаётся
+        // непрозрачным цветом темы; на 3-кнопочной навигации система сама даст scrim.
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         super.onCreate(savedInstanceState);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
         // WebView getUserMedia() → WebChromeClient.onPermissionRequest.
         // Default impl denies; grant mic when RECORD_AUDIO permission is held,
         // otherwise ask the user and finish the WebView grant in the callback.

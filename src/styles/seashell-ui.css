@@ -4,6 +4,10 @@
   position: fixed;
   inset: 0;
   width: 100%;
+  box-sizing: border-box;
+  /* Edge-to-edge (APK): шапка уходит под статус-бар — компенсируем инсетом.
+     Sticky-шапка липнет под ним же: padding скролл-контейнера сдвигает sticky-viewport. */
+  padding-top: env(safe-area-inset-top, 0px);
   height: var(--ss-app-height, var(--tg-viewport-stable-height, var(--tg-viewport-height, 100dvh)));
   max-height: var(--ss-app-height, var(--tg-viewport-stable-height, var(--tg-viewport-height, 100dvh)));
   overflow-x: hidden;
@@ -2054,7 +2058,7 @@ html[dir='rtl'] .seashell-crt .seashell-card-lang-shell__head .ss-modal-dismiss 
 /* Кнопка возврата со сноски на место чтения */
 .seashell-crt .ss-reader__navback {
   position: absolute;
-  top: calc(6px + var(--tg-safe-area-inset-top, 0px));
+  top: calc(6px + var(--tg-safe-area-inset-top, 0px) + env(safe-area-inset-top, 0px));
   left: 6px;
   z-index: 21;
   height: 32px;
@@ -2152,7 +2156,7 @@ html[dir='rtl'] .seashell-crt .seashell-card-lang-shell__head .ss-modal-dismiss 
 /* В полноэкранном режиме шапки нет — кнопка выхода плавает в углу */
 .seashell-crt .ss-reader__fs--float {
   position: absolute;
-  top: calc(6px + var(--tg-safe-area-inset-top, 0px));
+  top: calc(6px + var(--tg-safe-area-inset-top, 0px) + env(safe-area-inset-top, 0px));
   right: 6px;
   z-index: 20;
 }
