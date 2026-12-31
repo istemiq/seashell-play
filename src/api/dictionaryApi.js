@@ -159,6 +159,8 @@ export async function updateWordSets(wordId, setIds) {
 
 export async function addWord(word, options = {}) {
   const body = { word, contentLocale: resolveContentLocaleForApi() };
+  const context = String(options?.context ?? '').replace(/\s+/g, ' ').trim();
+  if (context) body.context = context.slice(0, 500);
   const verbId = options?.irregularVerbId;
   if (verbId != null) {
     body.irregularVerbId = Number(verbId);

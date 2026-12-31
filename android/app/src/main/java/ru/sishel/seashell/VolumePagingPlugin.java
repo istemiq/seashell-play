@@ -19,4 +19,18 @@ public class VolumePagingPlugin extends Plugin {
         enabled = call.getBoolean("enabled", false);
         call.resolve();
     }
+
+    /** Не давать экрану гаснуть, пока открыта книга (FLAG_KEEP_SCREEN_ON). */
+    @PluginMethod
+    public void setKeepScreenOn(PluginCall call) {
+        final boolean on = call.getBoolean("enabled", false);
+        getActivity().runOnUiThread(() -> {
+            if (on) {
+                getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            } else {
+                getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+            call.resolve();
+        });
+    }
 }

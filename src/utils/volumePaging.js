@@ -8,6 +8,12 @@ export function setVolumePagingEnabled(enabled) {
   VolumePaging.setEnabled?.({ enabled: Boolean(enabled) })?.catch?.(() => {});
 }
 
+/** Не давать экрану гаснуть, пока читают книгу (только нативный Android). */
+export function setKeepScreenOn(enabled) {
+  if (!Capacitor.isNativePlatform?.()) return;
+  VolumePaging.setKeepScreenOn?.({ enabled: Boolean(enabled) })?.catch?.(() => {});
+}
+
 /** Подписка на событие кнопок; возвращает unsubscribe. dir: 'up' | 'down'. */
 export function onVolumePagingKey(handler) {
   // triggerJSEvent из Java кладёт данные прямо в событие (ev.dir), а не в ev.detail.

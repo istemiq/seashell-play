@@ -28,7 +28,7 @@ import { useNavigateHome } from '../utils/useNavigateBackOrHome.js';
 import { listBooks, getBook, saveBook, deleteBook } from '../utils/bookStorage.js';
 import { ensureOfflineDict, glossPhraseOffline, guessWordLang, lookupOfflineDict } from '../utils/offlineDict.js';
 import { ensureOfflineTranslateModels, translateOffline } from '../utils/offlineTranslate.js';
-import { setVolumePagingEnabled, onVolumePagingKey } from '../utils/volumePaging.js';
+import { setVolumePagingEnabled, onVolumePagingKey, setKeepScreenOn } from '../utils/volumePaging.js';
 import { isAndroidNative } from '../platform/runtime.js';
 import { getWebApp } from '../platform/telegramApp.js';
 import { READER_CATALOG } from '../data/readerCatalog.js';
@@ -43,7 +43,10 @@ const EPUB_JUMP_PAGES = 3;
 const EPUB_READER_STYLES = {
   ...ReactReaderStyle,
   arrow: { ...ReactReaderStyle.arrow, display: 'none' },
-  reader: { ...ReactReaderStyle.reader, top: 44, left: 0, right: 0, bottom: 8 },
+  // Встроенная шапка react-reader (≡ оглавление + дубль названия книги) —
+  // съедает целый ряд под нашим PanelHeader; оглавление заменяет ползунок страниц.
+  titleArea: { ...ReactReaderStyle.titleArea, display: 'none' },
+  reader: { ...ReactReaderStyle.reader, top: 0, left: 0, right: 0, bottom: 0 },
 };
 /** gap — промежуток между колонками epub.js: половина уходит в поле слева и справа (по 16px). */
 const EPUB_OPTIONS = { gap: 32 };
@@ -137,7 +140,58 @@ function wordAtPoint(doc, x, y) {
   const range = doc.createRange();
   range.setStart(node, s);
   range.setEnd(node, s + word.length);
-  return { word, rect: range.getBoundingClientRect() };
+  return { word, rect: range.getBoundingClientRect(), context: sentenceContextForRange(range, word) };
+}
+
+/** Предложение, в котором стоит Range: текст блока-родителя → границы по пунктуации. */
+function sentenceContextForRange(range, selText) {
+  try {
+    if (!range) return null;
+    let el =
+      range.startContainer?.nodeType === 1
+        ? range.startContainer
+        : range.startContainer?.parentElement;
+    const startEl = el;
+    while (el && !TEXT_BLOCK_TAGS.has(el.localName)) el = el.parentElement;
+    // Нет блочного родителя (plain-text книга — весь текст в одном div) —
+    // берём прямого родителя: позиция всё равно точная через prefix-range.
+    if (!el) el = startEl;
+    if (!el) return null;
+    const blockText = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!blockText) return null;
+    // Точная позиция выделения: длина текста блока до его начала.
+    let center = -1;
+    try {
+      const prefix = range.cloneRange();
+      prefix.selectNodeContents(el);
+      prefix.setEnd(range.startContainer, range.startOffset);
+      center = prefix.toString().replace(/\s+/g, ' ').length;
+    } catch {
+      /* ignore */
+    }
+    if (center < 0) center = selText ? blockText.indexOf(selText) : -1;
+    if (center < 0) center = 0;
+    const before = blockText.slice(0, center);
+    const lastEnd = Math.max(
+      before.lastIndexOf('. '),
+      before.lastIndexOf('! '),
+      before.lastIndexOf('? '),
+      before.lastIndexOf('… '),
+    );
+    const s = lastEnd >= 0 ? lastEnd + 2 : 0;
+    const tail = blockText.slice(center);
+    const endMatch = tail.match(/[.!?…]["'”’»)\]]?/);
+    const e = endMatch ? center + endMatch.index + endMatch[0].length : blockText.length;
+    let sentence = blockText.slice(s, e).trim();
+    if (sentence.length > 420) {
+      sentence = blockText
+        .slice(Math.max(0, center - 200), Math.min(blockText.length, center + 200))
+        .trim();
+    }
+    return sentence || null;
+  } catch {
+    return null;
+  }
 }
 
 /** HTML → текст по блочным элементам; без блоков — весь textContent. */
@@ -184,6 +238,7 @@ export function ReaderPage() {
   const [catalogId, setCatalogId] = useState(null);
   const [error, setError] = useState(null);
   const [selectedText, setSelectedText] = useState(null);
+  const [selContext, setSelContext] = useState(null);
   const [adding, setAdding] = useState(false);
   const [addedText, setAddedText] = useState(null);
   const [snackbar, setSnackbar] = useState(null);
@@ -199,6 +254,8 @@ export function ReaderPage() {
     () => loadSettings().readerTranslateLang || '',
   );
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [tocItems, setTocItems] = useState([]);
+  const [tocOpen, setTocOpen] = useState(false);
   const [pageInfo, setPageInfo] = useState(null);
   // Сколько экранов осталось до конца главы (точно, в отличие от условных страниц).
   const [chapterLeft, setChapterLeft] = useState(null);
@@ -224,6 +281,7 @@ export function ReaderPage() {
 
   const resetReaderState = () => {
     setSelectedText(null);
+    setSelContext(null);
     setAddedText(null);
     setAdding(false);
     setError(null);
@@ -232,6 +290,8 @@ export function ReaderPage() {
     setChapterLeft(null);
     setNavBackTo(null);
     setGotoOpen(false);
+    setTocItems([]);
+    setTocOpen(false);
     navHistoryRef.current = [];
     lastPosRef.current = null;
     epubLocationsReady.current = false;
@@ -404,12 +464,14 @@ export function ReaderPage() {
           notifySelectionTooLong();
           return;
         }
+        const ctx = sentenceContextForRange(sel.getRangeAt(0), text);
         setSelectedText(text);
+        setSelContext(ctx);
         setAddedText(null);
         // Выделенная фраза (phrasal verb, предложение) → сразу попап с переводом.
         if (/\s/.test(text) && text.length <= MAX_SELECTION_LEN) {
           const r = sel.getRangeAt(0).getBoundingClientRect();
-          openLookup({ word: text, rect: r });
+          openLookup({ word: text, rect: r, context: ctx });
         } else {
           setLookup(null);
         }
@@ -527,13 +589,20 @@ export function ReaderPage() {
 
   const handleEpubTextSelected = (cfiRange, contents) => {
     let text = '';
+    let selRange = null;
     try {
-      text = renditionRef.current?.getRange(cfiRange)?.toString() || '';
+      selRange = renditionRef.current?.getRange(cfiRange) || null;
+      text = selRange?.toString() || '';
     } catch {
       /* ignore */
     }
     if (!text) {
       text = contents?.window?.getSelection()?.toString() || '';
+      try {
+        selRange = contents?.window?.getSelection()?.getRangeAt(0) || selRange;
+      } catch {
+        /* ignore */
+      }
     }
     text = text.replace(/\s+/g, ' ').trim();
     if (text) {
@@ -546,7 +615,9 @@ export function ReaderPage() {
         notifySelectionTooLong();
         return;
       }
+      const ctx = sentenceContextForRange(selRange, text);
       setSelectedText(text);
+      setSelContext(ctx);
       setAddedText(null);
       setLookup(null);
       // Фраза в epub — попап с переводом; rect выделения пересчитываем
@@ -566,7 +637,7 @@ export function ReaderPage() {
                   bottom: r.bottom + fr.top,
                 }
               : null;
-          openLookup({ word: text, rect });
+          openLookup({ word: text, rect, context: ctx });
           // Нативное выделение больше не нужно — если его оставить, WebView
           // продолжает «дотягивать» его хендлами и оно визуально скачет.
           clearNativeSelection();
@@ -651,14 +722,21 @@ export function ReaderPage() {
     };
   }, [volumePaging]);
 
+  // Пока книга открыта — экран не гаснет (читают долго, не касаясь экрана).
+  useEffect(() => {
+    setKeepScreenOn(Boolean(book));
+    return () => setKeepScreenOn(false);
+  }, [book]);
+
   const handleAddToDictionary = async () => {
     const word = selectedText;
     if (!word || adding || word.length > MAX_SELECTION_LEN) return;
     setAdding(true);
     try {
-      await dictionaryApi.addWord(word);
+      await dictionaryApi.addWord(word, { context: selContext });
       setAddedText(word);
       setSelectedText(null);
+      setSelContext(null);
       clearNativeSelection();
     } catch {
       setSnackbar(
@@ -669,6 +747,33 @@ export function ReaderPage() {
     } finally {
       setAdding(false);
     }
+  };
+
+  const handleCopySelection = async () => {
+    const text = selectedText;
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // HTTP-контекст или старый WebView: fallback через скрытую textarea.
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      } catch {
+        /* ignore */
+      }
+    }
+    setSnackbar(
+      <Snackbar onClose={() => setSnackbar(null)} duration={1500}>
+        {t('common.copied')}
+      </Snackbar>,
+    );
   };
 
   const bookSrcRef = useRef(null);
@@ -685,7 +790,7 @@ export function ReaderPage() {
     if (!hit?.word) return;
     const w = hit.word;
     const rect = hit.rect || { left: 16, right: 16, top: 80, bottom: 80 };
-    setLookup({ word: w, rect, loading: true, data: null, error: null, addedWord: null });
+    setLookup({ word: w, rect, context: hit.context ?? null, loading: true, data: null, error: null, addedWord: null });
     // dst — язык словарных карточек (не UI-локаль): попап и словарь говорят на одном языке
     const langs = { src: bookSrcRef.current, dst: defineDstRef.current };
     let shown = false;
@@ -756,7 +861,12 @@ export function ReaderPage() {
     if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const t = sel.toString().trim();
     if (!t || t.length > MAX_SELECTION_LEN || /\s/.test(t)) return null;
-    return { word: t, rect: sel.getRangeAt(0).getBoundingClientRect() };
+    const range = sel.getRangeAt(0);
+    return {
+      word: t,
+      rect: range.getBoundingClientRect(),
+      context: sentenceContextForRange(range, t),
+    };
   };
 
   const handleTextTap = (e) => {
@@ -772,6 +882,7 @@ export function ReaderPage() {
     if (hit) openLookup(hit);
   };
 
+
   const handleEpubIframeClick = (e, doc, frameEl) => {
     const frameRect = frameEl?.getBoundingClientRect?.();
     const toViewport = (r) =>
@@ -785,12 +896,12 @@ export function ReaderPage() {
         : r;
     const autoSel = singleWordSelection(doc.getSelection?.());
     if (autoSel) {
-      openLookup({ word: autoSel.word, rect: toViewport(autoSel.rect) });
+      openLookup({ word: autoSel.word, rect: toViewport(autoSel.rect), context: autoSel.context });
       return;
     }
     const hit = wordAtPoint(doc, e.clientX, e.clientY);
     if (!hit) return;
-    openLookup({ word: hit.word, rect: toViewport(hit.rect) });
+    openLookup({ word: hit.word, rect: toViewport(hit.rect), context: hit.context });
   };
 
   const handlePopupAdd = async () => {
@@ -798,7 +909,7 @@ export function ReaderPage() {
     if (!word || lookupAdding) return;
     setLookupAdding(true);
     try {
-      await dictionaryApi.addWord(word);
+      await dictionaryApi.addWord(word, { context: lookup?.context });
       setLookup((cur) => (cur ? { ...cur, addedWord: word } : cur));
     } catch {
       setSnackbar(
@@ -885,6 +996,7 @@ export function ReaderPage() {
       setLookup(null);
     } else if (selectedText || adding || addedText) {
       setSelectedText(null);
+      setSelContext(null);
       setAddedText(null);
       clearNativeSelection();
     } else if (immersive) {
@@ -916,15 +1028,16 @@ export function ReaderPage() {
 
   // Меню языка перевода закрывается по тапу вне его
   useEffect(() => {
-    if (!langMenuOpen) return undefined;
+    if (!langMenuOpen && !tocOpen) return undefined;
     const onDown = (e) => {
       if (!e.target.closest?.('.ss-reader__lang-menu, .ss-reader__lang-btn')) {
         setLangMenuOpen(false);
+        setTocOpen(false);
       }
     };
     document.addEventListener('pointerdown', onDown, true);
     return () => document.removeEventListener('pointerdown', onDown, true);
-  }, [langMenuOpen]);
+  }, [langMenuOpen, tocOpen]);
 
   const tooLong = (selectedText?.length ?? 0) > MAX_SELECTION_LEN;
   const barActive = Boolean(selectedText || adding || addedText);
@@ -937,10 +1050,43 @@ export function ReaderPage() {
           after={
             book ? (
               <div className="ss-reader__tools">
+                {book.kind === 'epub' && tocItems.length ? (
+                  <button
+                    type="button"
+                    className="ss-reader__lang-btn"
+                    onClick={() => {
+                      setTocOpen((v) => !v);
+                      setLangMenuOpen(false);
+                    }}
+                    aria-label={t('reader.toc')}
+                    title={t('reader.toc')}
+                  >
+                    ≡
+                  </button>
+                ) : null}
+                {pageInfo ? (
+                  <button
+                    type="button"
+                    className="ss-reader__lang-btn ss-reader-progress__label"
+                    onClick={() => {
+                      setGotoPage(pageInfo.current);
+                      setGotoOpen((v) => !v);
+                      setTocOpen(false);
+                      setLangMenuOpen(false);
+                    }}
+                    title={t('reader.goto')}
+                  >
+                    {Math.round((pageInfo.current / pageInfo.total) * 100)}%
+                    {chapterLeft ? ` · ${t('reader.chapterLeft', { count: chapterLeft })}` : ''}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="ss-reader__lang-btn"
-                  onClick={() => setLangMenuOpen((v) => !v)}
+                  onClick={() => {
+                    setLangMenuOpen((v) => !v);
+                    setTocOpen(false);
+                  }}
                   aria-label={t('reader.translateTo')}
                   title={t('reader.translateTo')}
                 >
@@ -976,6 +1122,30 @@ export function ReaderPage() {
               >
                 ‹ {navBackTo.page ? t('reader.navBackTo', { page: navBackTo.page }) : t('reader.navBack')}
               </button>
+            ) : null}
+            {tocOpen && !immersive ? (
+              <div className="ss-reader__lang-menu ss-reader__toc-menu" role="menu">
+                {tocItems.map((it, i) => (
+                  <button
+                    key={`${it.href}-${i}`}
+                    type="button"
+                    role="menuitem"
+                    className="ss-reader__lang-item"
+                    style={it.depth ? { paddingLeft: 12 + it.depth * 14 } : undefined}
+                    onClick={() => {
+                      setTocOpen(false);
+                      const r = renditionRef.current;
+                      if (!r) return;
+                      const cfi = r.currentLocation?.()?.start?.cfi;
+                      if (cfi) pushNavHistory({ cfi, page: epubPageOf(cfi)?.page ?? null });
+                      expectJumpRef.current = true;
+                      r.display(it.href);
+                    }}
+                  >
+                    {it.label || it.href}
+                  </button>
+                ))}
+              </div>
             ) : null}
             {langMenuOpen && !immersive ? (
               <div className="ss-reader__lang-menu" role="menu">
@@ -1041,6 +1211,19 @@ export function ReaderPage() {
                     });
                     // Условные страницы epub (~1024 символа) — как «locations» в читалках.
                     const eb = r?.book;
+                    eb?.loaded?.navigation
+                      ?.then((nav) => {
+                        const flat = [];
+                        const walk = (items, depth) => {
+                          for (const it of items || []) {
+                            flat.push({ label: String(it.label || '').trim(), href: it.href, depth });
+                            if (it.subitems?.length) walk(it.subitems, depth + 1);
+                          }
+                        };
+                        walk(nav?.toc, 0);
+                        setTocItems(flat.filter((x) => x.href));
+                      })
+                      .catch(() => {});
                     if (eb?.locations && !epubLocationsReady.current) {
                       epubLocationsReady.current = true;
                       Promise.resolve(eb.ready)
@@ -1135,99 +1318,86 @@ export function ReaderPage() {
               </div>
             )}
 
-            <div className="ss-reader-bar">
-              <div className="ss-reader-bar__in">
-                {/* Ползунок, а не поле ввода: клавиатура сжала бы читалку, и epub пересчитал бы страницы. */}
-                {pageInfo && gotoOpen && !barActive ? (
-                  <div className="ss-reader-goto">
-                    <button
-                      type="button"
-                      className="ss-reader-goto__step"
-                      onClick={() => setGotoPage((p) => Math.max(1, p - 1))}
-                    >
-                      −
-                    </button>
-                    <input
-                      className="ss-reader-goto__range"
-                      type="range"
-                      min={1}
-                      max={pageInfo.total}
-                      value={gotoPage}
-                      onChange={(e) => setGotoPage(Number(e.target.value))}
-                      aria-label={t('reader.goto')}
-                    />
-                    <button
-                      type="button"
-                      className="ss-reader-goto__step"
-                      onClick={() => setGotoPage((p) => Math.min(pageInfo.total, p + 1))}
-                    >
-                      +
-                    </button>
+            {/* Ползунок «перейти на страницу» — оверлей под шапкой, места в потоке не занимает. */}
+            {pageInfo && gotoOpen && !barActive ? (
+              <div className="ss-reader-goto">
+                <button
+                  type="button"
+                  className="ss-reader-goto__step"
+                  onClick={() => setGotoPage((p) => Math.max(1, p - 1))}
+                >
+                  −
+                </button>
+                <input
+                  className="ss-reader-goto__range"
+                  type="range"
+                  min={1}
+                  max={pageInfo.total}
+                  value={gotoPage}
+                  onChange={(e) => setGotoPage(Number(e.target.value))}
+                  aria-label={t('reader.goto')}
+                />
+                <button
+                  type="button"
+                  className="ss-reader-goto__step"
+                  onClick={() => setGotoPage((p) => Math.min(pageInfo.total, p + 1))}
+                >
+                  +
+                </button>
+                <Button
+                  size="s"
+                  onClick={() => {
+                    if (goToPage(gotoPage)) setGotoOpen(false);
+                  }}
+                >
+                  {t('reader.gotoTarget', {
+                    page: gotoPage,
+                    percent: Math.round((gotoPage / pageInfo.total) * 100),
+                  })}
+                </Button>
+              </div>
+            ) : null}
+            {/* Строка выделения — оверлей поверх текста снизу. */}
+            {barActive ? (
+              <div className="ss-reader-bar__float">
+                <div className="ss-reader-bar__row">
+                  <PracticeDictionaryAddBar
+                    selectedWord={selectedText}
+                    loading={adding}
+                    addedWord={addedText}
+                    onAdd={handleAddToDictionary}
+                    disabled={tooLong}
+                  />
+                  {selectedText && !adding ? (
                     <Button
                       size="s"
-                      onClick={() => {
-                        if (goToPage(gotoPage)) setGotoOpen(false);
-                      }}
+                      mode="secondary"
+                      onClick={handleCopySelection}
                     >
-                      {t('reader.gotoTarget', {
-                        page: gotoPage,
-                        percent: Math.round((gotoPage / pageInfo.total) * 100),
-                      })}
+                      {t('common.copy')}
                     </Button>
-                  </div>
-                ) : null}
-                {/* Строка выделения и ползунок всплывают над текстом: высота панели не меняется. */}
-                {barActive ? (
-                  <div className="ss-reader-bar__float">
-                    <div className="ss-reader-bar__row">
-                      <PracticeDictionaryAddBar
-                        selectedWord={selectedText}
-                        loading={adding}
-                        addedWord={addedText}
-                        onAdd={handleAddToDictionary}
-                        disabled={tooLong}
-                      />
-                      {selectedText && !adding ? (
-                        <Button
-                          size="s"
-                          mode="secondary"
-                          onClick={() => {
-                            setSelectedText(null);
-                            clearNativeSelection();
-                          }}
-                        >
-                          {t('common.cancel')}
-                        </Button>
-                      ) : null}
-                    </div>
-                    {tooLong && selectedText ? (
-                      <Footnote style={{ color: 'var(--ss-color-text-negative, #e64646)' }}>
-                        {t('reader.selectionTooLong', { max: MAX_SELECTION_LEN })}
-                      </Footnote>
-                    ) : null}
-                  </div>
-                ) : null}
-                <div className="ss-reader-status">
-                  <span className="ss-reader-status__hint">
-                    {immersive || barActive || gotoOpen ? null : t('reader.selectText')}
-                  </span>
-                  {pageInfo ? (
-                    <button
-                      type="button"
-                      className="ss-reader-progress__label"
+                  ) : null}
+                  {selectedText && !adding ? (
+                    <Button
+                      size="s"
+                      mode="secondary"
                       onClick={() => {
-                        setGotoPage(pageInfo.current);
-                        setGotoOpen((v) => !v);
+                        setSelectedText(null);
+                        setSelContext(null);
+                        clearNativeSelection();
                       }}
-                      title={t('reader.goto')}
                     >
-                      {Math.round((pageInfo.current / pageInfo.total) * 100)}%
-                      {chapterLeft ? ` · ${t('reader.chapterLeft', { count: chapterLeft })}` : ''}
-                    </button>
+                      {t('common.cancel')}
+                    </Button>
                   ) : null}
                 </div>
+                {tooLong && selectedText ? (
+                  <Footnote style={{ color: 'var(--ss-color-text-negative, #e64646)' }}>
+                    {t('reader.selectionTooLong', { max: MAX_SELECTION_LEN })}
+                  </Footnote>
+                ) : null}
               </div>
-            </div>
+            ) : null}
           </div>
         </>
       ) : (

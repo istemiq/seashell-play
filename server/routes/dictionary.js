@@ -78,7 +78,7 @@ function dictionaryCacheHit(requestWord, contentLocale, cached, targetLang = 'en
   return true;
 }
 
-async function generateDictionaryPayload(word, contentLocale, targetLang = 'en') {
+async function generateDictionaryPayload(word, contentLocale, targetLang = 'en', context = '') {
   const meta = dictionaryGenerationCacheMeta(contentLocale, targetLang);
   const cached = await getCachedWordGeneration(word, meta);
   if (dictionaryCacheHit(word, contentLocale, cached, targetLang)) {
@@ -91,7 +91,7 @@ async function generateDictionaryPayload(word, contentLocale, targetLang = 'en')
       return { payload: cachedAfterWait, source: 'cache' };
     }
 
-    const generated = await generateWordExamples(word, { contentLocale, targetLang });
+    const generated = await generateWordExamples(word, { contentLocale, targetLang, context });
     await saveCachedWordGeneration(word, generated, meta);
     if (
       generated.headwordEn &&
@@ -530,6 +530,12 @@ export function registerDictionaryRoutes(app) {
     }
 
     const word = normalizeWord(req.body?.word);
+    // Предложение из книги, где встретилось слово → карточка под это значение.
+    let context = String(req.body?.context ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 500);
+    if (context && !assertAllowedUserContent(context).ok) context = '';
     const irregularVerbId = parseInt(String(req.body?.irregularVerbId ?? ''), 10);
     const importFromIrregularVerb = Number.isFinite(irregularVerbId) && irregularVerbId > 0;
 
@@ -618,7 +624,12 @@ export function registerDictionaryRoutes(app) {
       console.log(
         `[dict] add word="${word}" contentLocale=${contentLocale} targetLang=${targetLang} hdr=${req.headers['x-content-locale'] ?? '-'} body=${req.body?.contentLocale ?? '-'}`,
       );
-      const { payload: generated, source } = await generateDictionaryPayload(word, contentLocale, targetLang);
+      const { payload: generated, source } = await generateDictionaryPayload(
+        word,
+        contentLocale,
+        targetLang,
+        context,
+      );
       const lemma = normalizeWord(generated.headwordEn);
       if (!lemma || lemma.length > 200) {
         return res.status(400).json({ error: 'Invalid word' });

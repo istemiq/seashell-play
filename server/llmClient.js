@@ -419,15 +419,24 @@ export async function probeDictionaryGeneration(word, { contentLocale, targetLan
   };
 }
 
-export async function generateWordExamples(word, { contentLocale, targetLang = 'en', avoidExamples = [] } = {}) {
+export async function generateWordExamples(
+  word,
+  { contentLocale, targetLang = 'en', avoidExamples = [], context = '' } = {},
+) {
   const locale = normalizeContentLocale(contentLocale);
   const study = normalizeStudyLang(targetLang);
   const avoidList = Array.isArray(avoidExamples)
     ? avoidExamples.map((t) => String(t ?? '').trim()).filter(Boolean)
     : [];
   const isRefresh = avoidList.length > 0;
+  const ctx = String(context ?? '').replace(/\s+/g, ' ').trim();
+  const contextNote = ctx
+    ? `\n\n**Reading context:** the learner met the input in this sentence: «${ctx}». Choose the meaning that fits this usage, and use this exact sentence as the FIRST entry in "examples" (with translation per the rules).`
+    : '';
   const userContent =
-    buildDictionaryUserPrompt(word, locale, study) + (isRefresh ? refreshAvoidExamplesNote(avoidList) : '');
+    buildDictionaryUserPrompt(word, locale, study) +
+    contextNote +
+    (isRefresh ? refreshAvoidExamplesNote(avoidList) : '');
   const baseTemperature = isRefresh
     ? refreshExamplesTemperature(wordExamplesTemperature())
     : wordExamplesTemperature();
