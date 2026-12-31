@@ -1252,6 +1252,26 @@ export function ReaderPage() {
                     }
                     r.hooks?.content?.register?.((contents) => {
                       const doc = contents.document;
+                      // Бегущие колонтитулы книги (position:fixed) epub.js рисует на
+                      // каждой странице — «дублирующиеся черточки» вверху текста;
+                      // фон-картинка body/html тайлится по колонкам тем же способом.
+                      try {
+                        const win = contents.window;
+                        if (win && doc) {
+                          for (const root of [doc.documentElement, doc.body]) {
+                            if (root && win.getComputedStyle(root).backgroundImage !== 'none') {
+                              root.style.backgroundImage = 'none';
+                            }
+                          }
+                          for (const el of doc.querySelectorAll('body *')) {
+                            if (win.getComputedStyle(el).position === 'fixed') {
+                              el.style.position = 'static';
+                            }
+                          }
+                        }
+                      } catch {
+                        /* ignore */
+                      }
                       // Свайп листает страницу: обработчик react-reader висит на внешнем
                       // div и не видит жесты внутри iframe — вешаем свой на epub-документ.
                       let swipeX = 0;
